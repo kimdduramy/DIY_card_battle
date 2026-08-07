@@ -28,6 +28,7 @@ type GeneratedCard = {
   type: "character" | "effect" | "joker";
   grade?: number | null;
   description: string;
+  creationText?: string;
   imageUrl?: string;
   attack?: number;
   health?: number;
@@ -635,7 +636,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
 
             <label className="idea-field" htmlFor="card-idea">
               <span>카드 설명</span>
-              <small>원하는 콘셉트와 능력을 자유롭게 적어주세요.</small>
+              <small>제작 지시와 실제 카드 문구를 나누고, 실제 문구는 `설명:` 뒤에 적어주세요.</small>
               <textarea
                 id="card-idea"
                 name="card-idea"
@@ -655,7 +656,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
                     ),
                   }))
                 }
-                placeholder="예: 그림자 속에서 나타나 적을 얼려버리는 암살자"
+                placeholder={`예:\n이름: 그림자 암살자\n능력: 등장할 때 상대 챔피언을 1턴 동안 공격 불가로 만든다.\n설명: 어둠 속에서 소리 없이 나타난다.`}
               />
             </label>
 

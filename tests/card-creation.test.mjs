@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAbilityReviewRegistry } from "../lib/game/ability-review.mjs";
-import { finalizeGeneratedCard } from "../lib/game/card-creation.mjs";
+import { extractCardDescription, finalizeGeneratedCard } from "../lib/game/card-creation.mjs";
 
 function program(overrides = {}) {
   return {
@@ -11,6 +11,14 @@ function program(overrides = {}) {
     action: { kind: "draw-cards", target: "owner", amount: 1 }, ...overrides,
   };
 }
+
+test("제작 원문에서 설명 항목만 실제 카드 설명으로 분리한다", () => {
+  assert.equal(
+    extractCardDescription("이름: 서리 기사\n능력: 등장 시 카드를 1장 뽑는다.\n설명: 얼어붙은 왕국의 마지막 기사.\n스탯: 공격력 중심"),
+    "얼어붙은 왕국의 마지막 기사.",
+  );
+  assert.equal(extractCardDescription("능력: 카드 1장을 뽑는다."), "설명 없음");
+});
 
 test("AI 구조화 결과를 슬롯·능력·예산 검증 후 카드 데이터로 확정한다", () => {
   const result = finalizeGeneratedCard({
@@ -21,6 +29,8 @@ test("AI 구조화 결과를 슬롯·능력·예산 검증 후 카드 데이터�
   assert.equal(result.accepted, true);
   assert.equal(result.card.runtimeAbilities[0].action.kind, "draw-cards");
   assert.equal(result.card.slotId, "public-character-3");
+  assert.equal(result.card.description, "설명 없음");
+  assert.equal(result.card.creationText, "등장하면 카드를 뽑는 병사");
   assert.match(result.diagnostics.abilities[0].formula, /드로우\(2\).*수치 1.*자신\(1\).*무조건\(1\).*2점/);
 });
 
