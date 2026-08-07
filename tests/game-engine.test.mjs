@@ -8,7 +8,6 @@ import {
   autoDiscardToHandLimit,
   buildGamePools,
   calculateFailedChallengePenalty,
-  consumeDesignatedEvolutionTarget,
   createEffectSlots,
   decrementEffectFixedTurns,
   discardToHandLimit,
@@ -75,34 +74,6 @@ test("여러 플레이어의 공용 더미와 개인별 더미를 분리한다",
   assert.equal(pools.privateDecks.p1.length, 5);
   assert.equal(pools.privateDecks.p2.length, 5);
   assert.equal(pools.privateDecks.p3.length, 5);
-});
-
-test("지정 진화 대상 카드는 해당 뽑기 더미에서 소모한다", () => {
-  const publicCard = { instanceId: "public-target" };
-  const privateCard = { instanceId: "private-target" };
-  const state = {
-    publicDeck: [publicCard, { instanceId: "public-remains" }],
-    privateDecks: {
-      p1: [privateCard],
-      p2: [{ instanceId: "private-remains" }],
-    },
-  };
-
-  const publicResult = consumeDesignatedEvolutionTarget({
-    ...state,
-    targetInstanceId: publicCard.instanceId,
-  });
-  assert.deepEqual(publicResult.publicDeck.map((card) => card.instanceId), ["public-remains"]);
-  assert.equal(publicResult.sourcePool, "public");
-
-  const privateResult = consumeDesignatedEvolutionTarget({
-    ...state,
-    targetInstanceId: privateCard.instanceId,
-  });
-  assert.deepEqual(privateResult.privateDecks.p1, []);
-  assert.equal(privateResult.sourcePool, "private");
-  assert.equal(privateResult.sourcePlayerId, "p1");
-  assert.equal(state.privateDecks.p1.length, 1);
 });
 
 test("공용 카드는 핸드에 들어오는 순간 뽑은 플레이어 소유가 된다", () => {
@@ -219,6 +190,32 @@ test("핸드 상한 8장을 넘긴 만큼만 선택해서 버린다", () => {
     result.discardedCards.map((card) => card.instanceId),
     ["card-2", "card-9"],
   );
+});
+
+test("강제 삽입 카드는 핸드에서 버려질 때 버림 더미 대신 완전히 제거된다", () => {
+  const inserted = {
+    instanceId: "inserted-once",
+    type: "effect",
+    grade: 3,
+    removeInsteadOfDiscard: true,
+  };
+  const hand = [
+    inserted,
+    ...Array.from({ length: 8 }, (_, index) => ({
+      instanceId: `normal-${index}`,
+      type: "character",
+      grade: 3,
+    })),
+  ];
+  const result = discardToHandLimit({
+    hand,
+    discardPile: [],
+    cardIds: [inserted.instanceId],
+  });
+
+  assert.equal(result.hand.length, 8);
+  assert.equal(result.discardPile.length, 0);
+  assert.equal(result.discardedCards[0].instanceId, inserted.instanceId);
 });
 
 test("자동 버리기는 20% 조커, 그 외에는 최저 등급부터 고른다", () => {

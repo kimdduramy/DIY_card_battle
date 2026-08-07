@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  AI_EFFECT_TYPE_OPTIONS,
+  AI_FORCED_INSERTION_INSTRUCTION,
   calculateCardPowerScore,
   calculateCrownWeightSplash,
   calculateEffectiveHealth,
@@ -17,11 +19,11 @@ import {
 test("능력은 확정된 레이어 순서로, 같은 레이어는 LIFO로 정렬한다", () => {
   const abilities = [
     { id: "early-stat", effectType: "statChange" },
-    { id: "card", effectType: "cardManipulation" },
+    { id: "card", effectType: "draw" },
     { id: "status", effectType: "statusEffect" },
     { id: "nullify", effectType: "effectNullification" },
     { id: "evolution", effectType: "evolution" },
-    { id: "field", effectType: "fieldManipulation" },
+    { id: "field", effectType: "destruction" },
     { id: "late-damage", effectType: "directDamageOrHealing" },
   ];
 
@@ -122,6 +124,52 @@ test("지정 진화는 등급차이를 포함한 전용 공식으로 계산한�
     }),
     /지속배율/,
   );
+});
+
+test("세분화한 효과유형은 확정된 기본 계수를 사용한다", () => {
+  const expected = {
+    draw: 2,
+    search: 3,
+    forcedDiscard: 4,
+    forcedCardInsertion: 4,
+    forcedReplacement: 4,
+    destruction: 7,
+    fixedTurnReduction: 3,
+    effectNullification: 5,
+  };
+  for (const [effectType, coefficient] of Object.entries(expected)) {
+    assert.equal(calculatePowerScore({
+      cardType: "effect",
+      effectType,
+      magnitude: 1,
+      scope: "self",
+      condition: "always",
+    }), coefficient);
+  }
+  assert.equal(calculatePowerScore({
+    cardType: "effect",
+    effectType: "evolution",
+    targetGradeDifference: 0,
+    magnitude: 1,
+    scope: "self",
+    condition: "always",
+  }), 4);
+  assert.deepEqual(AI_EFFECT_TYPE_OPTIONS, [
+    "statChange",
+    "directDamageOrHealing",
+    "statusEffect",
+    "draw",
+    "search",
+    "forcedDiscard",
+    "forcedCardInsertion",
+    "forcedReplacement",
+    "destruction",
+    "fixedTurnReduction",
+    "effectNullification",
+    "evolution",
+  ]);
+  assert.match(AI_FORCED_INSERTION_INSTRUCTION, /카드 원본을 함께 설계/);
+  assert.match(AI_FORCED_INSERTION_INSTRUCTION, /예산 9 이하/);
 });
 
 test("효과 카드와 조커 카드에는 지속배율을 중복 적용하지 않는다", () => {

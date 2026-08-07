@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: diy-card-game
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: CARD_AI_MODE
+        value: live
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CARD_ADMIN_TOKEN
+        generateValue: true

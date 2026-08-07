@@ -15,12 +15,15 @@ import {
   getOnlineRoom,
   leaveOnlineRoom,
   submitOnlineReactionJoker,
+  submitOnlineChampionEffect,
   submitOnlineOpeningCharacter,
   submitOnlineTurnCharacter,
   submitOnlineTurnEffect,
   submitOnlineVacantCharacter,
   swapOnlineChampion,
+  withdrawOnlineChampion,
   type RoomGameCard,
+  type AbilitySelection,
   type RoomGameFieldCharacter,
   type RoomSession,
   type RoomSnapshot,
@@ -304,6 +307,15 @@ type RecentBattleNotice = {
   seenAt: number;
 };
 
+type AbilityChoice = {
+  title: string;
+  instruction: string;
+  candidates: Array<{ id: string; label: string; detail: string }>;
+  requiredCount: number;
+  field: "cardInstanceIds" | "replacementInstanceId" | "slotIndex";
+  submit: (selection: AbilitySelection) => void;
+};
+
 function OnlineGameplayScreen({
   roomSession,
   onBack,
@@ -319,6 +331,8 @@ function OnlineGameplayScreen({
   const [clock, setClock] = useState(() => Date.now());
   const [inspectedCard, setInspectedCard] = useState<InspectedOnlineCard | null>(null);
   const [recentNotices, setRecentNotices] = useState<RecentBattleNotice[]>([]);
+  const [abilityChoice, setAbilityChoice] = useState<AbilityChoice | null>(null);
+  const [abilityChoiceIds, setAbilityChoiceIds] = useState<string[]>([]);
   const seenLogCountRef = useRef(
     Math.max(0, (roomSession.room.game?.logs.length ?? 0) - 1),
   );
@@ -429,16 +443,18 @@ function OnlineGameplayScreen({
   );
   const isReactionClaimant =
     game?.reactionClaimedBy === roomSession.playerId;
-  const selectableType =
+  const selectableTypes: RoomGameCard["type"][] =
     game?.phase === "opening" ||
     game?.phase === "character-submit" ||
     game?.phase === "vacant-submit"
-      ? "character"
+      ? ["character"]
       : game?.phase === "effect-submit"
-        ? "effect"
+        ? ["effect"]
+        : game?.phase === "champion-main"
+          ? ["character", "effect"]
         : game?.phase === "joker-select" && isReactionClaimant
-          ? "joker"
-          : null;
+          ? ["joker"]
+          : [];
   const selectedCard = game?.yourHand.find(
     (card) => card.instanceId === selectedCardId,
   );
@@ -482,6 +498,76 @@ function OnlineGameplayScreen({
     }
   };
 
+  const requestAbilityChoice = (
+    card: RoomGameCard,
+    submit: (selection?: AbilitySelection) => void,
+  ) => {
+    if (!game) return;
+    const hints = card.selectionHints ?? [];
+    const processHint = (index: number, accumulated: AbilitySelection) => {
+    const hint = hints[index];
+    if (!hint) {
+      submit(Object.keys(accumulated).length > 0 ? accumulated : undefined);
+      return;
+    }
+    const continueWith = (selection?: AbilitySelection) => processHint(index + 1, selection ? {
+      ...accumulated,
+      byProgramId: { ...(accumulated.byProgramId ?? {}), [hint.programId]: selection },
+    } : accumulated);
+    if (hint.kind === "reduce-fixed-turns" || hint.kind === "destroy-effect") {
+      const candidates = game.effectSlots
+        .map((slot, index) => ({ slot, index }))
+        .filter(({ slot }) => slot.card)
+        .map(({ slot, index }) => ({
+          id: String(index),
+          label: `효과 슬롯 ${index + 1}`,
+          detail: `${slot.card!.name} · 남은 고정턴 ${slot.remainingFixedTurns}`,
+        }));
+      if (candidates.length <= 1) {
+        continueWith(candidates[0] ? { slotIndex: Number(candidates[0].id) } : undefined);
+        return;
+      }
+      setAbilityChoice({ title: "효과 슬롯 선택", instruction: "능력을 적용할 효과 카드를 선택하세요.", candidates, requiredCount: 1, field: "slotIndex", submit: continueWith });
+      setAbilityChoiceIds([]);
+      return;
+    }
+    const targetCharacter = hint.target === "champion" ? game.champion : hint.target === "challenger" ? game.challenger : null;
+    const targetsSelf = hint.target === "owner" || targetCharacter?.ownerId === roomSession.playerId;
+    if (!targetsSelf) {
+      continueWith();
+      return;
+    }
+    const handCandidates = game.yourHand.filter((entry) => entry.instanceId !== card.instanceId);
+    if (hint.kind === "force-replace") {
+      continueWith();
+      return;
+    }
+    const requiredCount = Math.min(hint.amount ?? 1, handCandidates.length);
+    const candidates = handCandidates.map((entry) => ({ id: entry.instanceId, label: entry.name, detail: getOnlineCardType(entry) }));
+    if (requiredCount === 0) {
+      continueWith();
+      return;
+    }
+    setAbilityChoice({ title: "버릴 카드 선택", instruction: `${requiredCount}장을 선택하세요.`, candidates, requiredCount, field: "cardInstanceIds", submit: continueWith });
+    setAbilityChoiceIds([]);
+    };
+    processHint(0, {});
+  };
+
+  const confirmAbilityChoice = () => {
+    if (!abilityChoice || abilityChoiceIds.length !== abilityChoice.requiredCount) return;
+    const selectedId = abilityChoiceIds[0];
+    const selection: AbilitySelection = abilityChoice.field === "cardInstanceIds"
+      ? { cardInstanceIds: abilityChoiceIds }
+      : abilityChoice.field === "replacementInstanceId"
+        ? { replacementInstanceId: selectedId }
+        : { slotIndex: Number(selectedId) };
+    const submit = abilityChoice.submit;
+    setAbilityChoice(null);
+    setAbilityChoiceIds([]);
+    submit(selection);
+  };
+
   const submitSelectedCharacter = async () => {
     if (
       !game ||
@@ -521,7 +607,7 @@ function OnlineGameplayScreen({
     );
   };
 
-  const submitEffect = (cardInstanceId: string | null) => {
+  const submitEffectRequest = (cardInstanceId: string | null, abilitySelection?: AbilitySelection) => {
     if (!game || game.phase !== "effect-submit" || !isMyTurn) {
       return;
     }
@@ -532,9 +618,16 @@ function OnlineGameplayScreen({
           roomSession.playerId,
           cardInstanceId,
           game.revision,
+          abilitySelection,
         ),
       "효과 카드 선택을 처리하지 못했습니다.",
     );
+  };
+
+  const submitEffect = (cardInstanceId: string | null) => {
+    const card = game?.yourHand.find((entry) => entry.instanceId === cardInstanceId);
+    if (card) requestAbilityChoice(card, (selection) => submitEffectRequest(cardInstanceId, selection));
+    else submitEffectRequest(cardInstanceId);
   };
 
   const claimReaction = () => {
@@ -547,7 +640,7 @@ function OnlineGameplayScreen({
     );
   };
 
-  const submitJoker = () => {
+  const submitJokerRequest = (abilitySelection?: AbilitySelection) => {
     if (
       !game ||
       game.phase !== "joker-select" ||
@@ -563,9 +656,14 @@ function OnlineGameplayScreen({
           roomSession.playerId,
           selectedCard.instanceId,
           game.revision,
+          abilitySelection,
         ),
       "조커 카드를 제출하지 못했습니다.",
     );
+  };
+
+  const submitJoker = () => {
+    if (selectedCard?.type === "joker") requestAbilityChoice(selectedCard, submitJokerRequest);
   };
 
   const confirmJoker = () => {
@@ -620,6 +718,51 @@ function OnlineGameplayScreen({
     );
   };
 
+  const submitChampionEffectRequest = (abilitySelection?: AbilitySelection) => {
+    if (
+      !game ||
+      game.phase !== "champion-main" ||
+      !isMyTurn ||
+      selectedCard?.type !== "effect"
+    ) {
+      return;
+    }
+    void runAction(
+      () =>
+        submitOnlineChampionEffect(
+          room.code,
+          roomSession.playerId,
+          selectedCard.instanceId,
+          game.revision,
+          abilitySelection,
+        ),
+      "챔피언 효과 카드를 제출하지 못했습니다.",
+    );
+  };
+
+  const submitChampionEffect = () => {
+    if (selectedCard?.type === "effect") requestAbilityChoice(selectedCard, submitChampionEffectRequest);
+  };
+
+  const withdrawChampionCard = () => {
+    if (
+      !game ||
+      game.phase !== "battle-result" ||
+      game.champion?.ownerId !== roomSession.playerId
+    ) {
+      return;
+    }
+    void runAction(
+      () =>
+        withdrawOnlineChampion(
+          room.code,
+          roomSession.playerId,
+          game.revision,
+        ),
+      "챔피언 자진하차를 처리하지 못했습니다.",
+    );
+  };
+
   const phaseLabel =
     game?.phase === "opening"
       ? "첫 챔피언 등극"
@@ -660,6 +803,10 @@ function OnlineGameplayScreen({
 
   return (
     <main className="battle-shell">
+      <div className="battle-orientation-notice" role="status">
+        <strong>가로 화면으로 돌려주세요</strong>
+        <span>전투 화면은 휴대전화 가로 방향에 맞춰져 있습니다.</span>
+      </div>
       <header className="battle-header">
         <div className="battle-brand">
           <span aria-hidden="true">DC</span>
@@ -816,13 +963,15 @@ function OnlineGameplayScreen({
           <header>
             <h2>손패</h2>
             <strong>{game?.yourHand.length ?? 0}/8</strong>
+            {(game?.yourHand.length ?? 0) > 8 ? (
+              <small>턴 종료 시 자동 정리</small>
+            ) : null}
           </header>
           <div>
             {(game?.yourHand ?? []).map((card) => {
               const canSelect = Boolean(
                 !actionBusy &&
-                  selectableType !== null &&
-                  card.type === selectableType &&
+                  selectableTypes.includes(card.type) &&
                   (!(
                     game?.phase === "opening" ||
                     game?.phase === "character-submit" ||
@@ -839,7 +988,12 @@ function OnlineGameplayScreen({
                   type="button"
                   aria-disabled={!canSelect}
                   onClick={() => {
-                    setInspectedCard({ card, label: "내 손패" });
+                    setInspectedCard({
+                      card,
+                      label: "내 손패",
+                      currentHealth: card.currentHealth,
+                      maxHealth: card.effectiveMaxHealth,
+                    });
                     if (canSelect) {
                       setSelectedCardId(card.instanceId);
                     }
@@ -850,7 +1004,7 @@ function OnlineGameplayScreen({
                   <small>{card.description}</small>
                   <b>
                     {card.type === "character"
-                      ? `공격 ${card.attack} · 체력 ${card.effectiveMaxHealth}`
+                      ? `공격 ${card.attack} · 체력 ${card.currentHealth ?? card.effectiveMaxHealth}${card.currentHealth !== undefined ? `/${card.effectiveMaxHealth}` : ""}`
                       : card.type === "effect"
                         ? `고정턴 ${card.fixedTurns}`
                         : "즉시 사용"}
@@ -919,17 +1073,35 @@ function OnlineGameplayScreen({
             <small>공개된 조커 능력을 읽고 확인을 누르세요.</small>
           ) : null}
           {game?.phase === "battle-result" ? (
-            <small>
-              {game.lastBattle?.outcome === "champion-wins"
-                ? "챔피언 승리"
-                : game.lastBattle?.outcome === "challenger-wins"
-                  ? "도전자 승리"
-                  : game.lastBattle?.outcome === "double-ko"
-                    ? "동시 파괴"
-                    : game.lastBattle?.outcome === "joker-destroyed-champion"
-                      ? "조커로 챔피언 파괴"
-                      : "무혈 등극"}
-            </small>
+            <>
+              <small>
+                {game.lastBattle?.outcome === "champion-wins"
+                  ? "챔피언 승리"
+                  : game.lastBattle?.outcome === "challenger-wins"
+                    ? "도전자 승리"
+                    : game.lastBattle?.outcome === "double-ko"
+                      ? "동시 파괴"
+                      : game.lastBattle?.outcome === "mutual-attack-disabled"
+                        ? "양쪽 공격 불가"
+                      : game.lastBattle?.outcome === "joker-destroyed-champion"
+                        ? "조커로 챔피언 파괴"
+                        : game.lastBattle?.outcome === "ability-destroyed-champion"
+                          ? "필드 조작으로 챔피언 파괴"
+                        : "무혈 등극"}
+              </small>
+              {game.champion?.ownerId === roomSession.playerId &&
+              (game.lastBattle?.outcome === "champion-wins" ||
+                game.lastBattle?.outcome === "challenger-wins") ? (
+                <button
+                  className="battle-reset-action"
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={withdrawChampionCard}
+                >
+                  챔피언 자진하차
+                </button>
+              ) : null}
+            </>
           ) : null}
           {game?.phase === "champion-main" ? (
             <>
@@ -942,12 +1114,20 @@ function OnlineGameplayScreen({
                 {game.championSwapUsed ? "이번 턴 교체 완료" : selectedCard?.type === "character" ? "챔피언 교체" : "교체할 캐릭터 선택"}
               </button>
               <button
+                className="battle-primary-action"
+                type="button"
+                disabled={actionBusy || !isMyTurn || selectedCard?.type !== "effect"}
+                onClick={submitChampionEffect}
+              >
+                {selectedCard?.type === "effect" ? "효과 카드 제출" : "사용할 효과 선택"}
+              </button>
+              <button
                 className="battle-reset-action"
                 type="button"
                 disabled={actionBusy || !isMyTurn}
                 onClick={finishChampionTurn}
               >
-                {isMyTurn ? "전투 없이 턴 종료" : "챔피언 행동 대기"}
+                {isMyTurn ? "효과 없이 조커 확인" : "챔피언 행동 대기"}
               </button>
             </>
           ) : null}
@@ -1081,6 +1261,46 @@ function OnlineGameplayScreen({
               ))}
             </ol>
           </section>
+        ) : null}
+
+        {abilityChoice ? (
+          <div className="battle-card-detail-backdrop" role="presentation">
+            <section className="battle-ability-choice" role="dialog" aria-modal="true" aria-labelledby="ability-choice-title">
+              <header>
+                <div>
+                  <span>능력 대상 지정</span>
+                  <h2 id="ability-choice-title">{abilityChoice.title}</h2>
+                </div>
+                <b>{abilityChoiceIds.length}/{abilityChoice.requiredCount}</b>
+              </header>
+              <p>{abilityChoice.instruction}</p>
+              <div className="battle-ability-choice-list">
+                {abilityChoice.candidates.map((candidate) => {
+                  const selected = abilityChoiceIds.includes(candidate.id);
+                  return (
+                    <button
+                      type="button"
+                      key={candidate.id}
+                      className={selected ? "is-selected" : ""}
+                      aria-pressed={selected}
+                      onClick={() => setAbilityChoiceIds((current) => {
+                        if (current.includes(candidate.id)) return current.filter((id) => id !== candidate.id);
+                        if (abilityChoice.requiredCount === 1) return [candidate.id];
+                        return current.length < abilityChoice.requiredCount ? [...current, candidate.id] : current;
+                      })}
+                    >
+                      <strong>{candidate.label}</strong>
+                      <span>{candidate.detail}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <footer>
+                <button type="button" onClick={() => { setAbilityChoice(null); setAbilityChoiceIds([]); }}>취소</button>
+                <button type="button" disabled={abilityChoiceIds.length !== abilityChoice.requiredCount} onClick={confirmAbilityChoice}>선택 완료</button>
+              </footer>
+            </section>
+          </div>
         ) : null}
 
         {inspectedCard ? (

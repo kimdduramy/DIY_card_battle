@@ -7,6 +7,7 @@ import {
   DEFAULT_TEST_DECK_ID,
 } from "../lib/game/default-deck.mjs";
 import GameplayScreen from "./gameplay";
+import { finalizeDeckDrafts, generateCardFromDraft, getCardAiMode } from "./card-client";
 import {
   createOnlineRoom,
   getOnlineRoom,
@@ -20,6 +21,23 @@ import {
 
 type Screen = "home" | "create" | "host" | "join" | "play";
 type HighGradeType = "character" | "effect";
+type GeneratedCard = {
+  id: string;
+  slotId: string;
+  name: string;
+  type: "character" | "effect" | "joker";
+  grade?: number | null;
+  description: string;
+  attack?: number;
+  health?: number;
+  effectiveMaxHealth?: number;
+  fixedTurns?: number;
+  creationDiagnostics?: {
+    abilities?: Array<{ programId: string; sourceText: string; formula: string; score: number }>;
+    summary?: string;
+    exceededBy?: number;
+  };
+};
 type CardSlot = {
   id: string;
   pool: "public" | "private";
@@ -34,6 +52,7 @@ type DeckDraft = {
   sixStarType: HighGradeType | null;
   drafts: Record<string, string>;
   completedSlotIds: string[];
+  generatedCards: Record<string, GeneratedCard>;
   builtIn?: boolean;
 };
 
@@ -59,12 +78,13 @@ function isDeckDraft(value: unknown): value is DeckDraft {
     ) &&
     Array.isArray(deck.completedSlotIds) &&
     deck.completedSlotIds.every((slotId) => typeof slotId === "string") &&
+    (deck.generatedCards === undefined || (typeof deck.generatedCards === "object" && deck.generatedCards !== null && !Array.isArray(deck.generatedCards))) &&
     (deck.builtIn === undefined || typeof deck.builtIn === "boolean")
   );
 }
 
 function createDefaultDeck(): DeckDraft {
-  return createDefaultTestDeckDraft() as DeckDraft;
+  return { ...(createDefaultTestDeckDraft() as DeckDraft), generatedCards: {} };
 }
 
 function createDeck(number: number): DeckDraft {
@@ -74,6 +94,7 @@ function createDeck(number: number): DeckDraft {
     sixStarType: null,
     drafts: {},
     completedSlotIds: [],
+    generatedCards: {},
   };
 }
 
@@ -99,6 +120,7 @@ function readStoredDeckState() {
     const userDecks = Array.isArray(storedState.decks)
       ? storedState.decks
           .filter(isDeckDraft)
+          .map((deck) => ({ ...deck, generatedCards: deck.generatedCards ?? {} }))
           .filter((deck) => deck.id !== DEFAULT_TEST_DECK_ID)
       : [];
     const decks = [createDefaultDeck(), ...userDecks];
@@ -235,6 +257,10 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
   const [decks, setDecks] = useState<DeckDraft[]>([createDefaultDeck()]);
   const [activeDeckId, setActiveDeckId] = useState(DEFAULT_TEST_DECK_ID);
   const [storageReady, setStorageReady] = useState(false);
+  const [generationBusy, setGenerationBusy] = useState(false);
+  const [generationError, setGenerationError] = useState<string[]>([]);
+  const [generationRetrySeconds, setGenerationRetrySeconds] = useState(0);
+  const [cardAiMode, setCardAiMode] = useState<"development" | "live">("development");
   const activeDeck =
     decks.find((deck) => deck.id === activeDeckId) ?? decks[0];
   const sixStarType = activeDeck.sixStarType;
@@ -297,6 +323,14 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
       // 브라우저 저장소를 사용할 수 없어도 현재 화면 작업은 유지합니다.
     }
   }, [activeDeckId, decks, storageReady]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCardAiMode().then((mode) => {
+      if (!cancelled) setCardAiMode(mode);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const resolvedCardSlots = cardSlots.map((slot) => {
     if (!sixStarType || !slot.id.startsWith("private-grade")) {
       return slot;
@@ -337,6 +371,124 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
     selectedSlot.id === "private-grade-5";
   const completedCount = activeDeck.completedSlotIds.length;
   const selectedDraft = drafts[selectedSlot.id] ?? "";
+  const selectedGeneratedCard = activeDeck.generatedCards[selectedSlot.id];
+  const selectedRequestedType: HighGradeType | undefined = isHighGradeSlot && sixStarType
+    ? selectedSlot.id === "private-grade-6"
+      ? sixStarType
+      : sixStarType === "character" ? "effect" : "character"
+    : undefined;
+
+  const generateSelectedCard = async (automaticRetry = 0) => {
+    if (activeDeck.builtIn || generationBusy) return;
+    setGenerationError([]);
+    if (!selectedDraft.trim()) {
+      setGenerationError(["카드 설명을 입력해주세요."]);
+      return;
+    }
+    if (isHighGradeSlot && !selectedRequestedType) {
+      setGenerationError(["먼저 6성 카드 종류를 선택해주세요."]);
+      return;
+    }
+    setGenerationBusy(true);
+    try {
+      const result = await generateCardFromDraft({
+        slot: selectedSlot.id,
+        draftText: selectedDraft,
+        ...(selectedRequestedType ? { requestedType: selectedRequestedType } : {}),
+      });
+      if (!result.accepted || !result.card) {
+        if (result.error?.code === "GEMINI_RATE_LIMITED" && automaticRetry < 1) {
+          const waitSeconds = Math.max(1, Math.min(120, result.error.retryAfterSeconds ?? 60));
+          setGenerationError([`요청 한도에 도달했습니다. ${waitSeconds}초 뒤 자동으로 다시 시도합니다.`]);
+          for (let remaining = waitSeconds; remaining > 0; remaining -= 1) {
+            setGenerationRetrySeconds(remaining);
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+          setGenerationRetrySeconds(0);
+          setGenerationBusy(false);
+          await generateSelectedCard(automaticRetry + 1);
+          return;
+        }
+        if (result.error?.code === "GEMINI_RATE_LIMITED") {
+          setGenerationError(["요청 한도가 계속 초과되고 있습니다. 잠시 후 다시 시도해주세요. 반복되면 Gemini 유료 한도 전환을 검토해주세요."]);
+          return;
+        }
+        setGenerationError(result.error?.reasons ?? ["카드를 확정하지 못했습니다."]);
+        return;
+      }
+      const card = result.card as GeneratedCard;
+      updateActiveDeck((deck) => ({
+        ...deck,
+        generatedCards: { ...deck.generatedCards, [selectedSlot.id]: card },
+      }));
+    } catch (error) {
+      setGenerationError([error instanceof Error ? error.message : "카드 생성 중 오류가 발생했습니다."]);
+    } finally {
+      setGenerationBusy(false);
+    }
+  };
+
+  const finalizeWholeDeck = async (automaticRetry = 0) => {
+    if (activeDeck.builtIn || generationBusy) return;
+    const missing = resolvedCardSlots.find((slot) => !String(drafts[slot.id] ?? "").trim());
+    if (missing) {
+      setSelectedSlotId(missing.id);
+      setGenerationError(["최종 검증 전에 7개 슬롯의 설명을 모두 입력해주세요."]);
+      return;
+    }
+    if (!sixStarType) {
+      setSelectedSlotId("private-grade-6");
+      setGenerationError(["최종 검증 전에 6성 카드 종류를 선택해주세요."]);
+      return;
+    }
+    const deckDrafts = resolvedCardSlots.map((slot) => ({
+      slot: slot.id,
+      draftText: drafts[slot.id],
+      ...(slot.id === "private-grade-6" ? { requestedType: sixStarType } : {}),
+      ...(slot.id === "private-grade-5" ? { requestedType: sixStarType === "character" ? "effect" as const : "character" as const } : {}),
+    }));
+    setGenerationBusy(true);
+    setGenerationError([]);
+    try {
+      const response = await finalizeDeckDrafts(deckDrafts);
+      if (response.error?.code === "GEMINI_RATE_LIMITED" && automaticRetry < 1) {
+        const waitSeconds = Math.max(1, Math.min(120, response.error.retryAfterSeconds ?? 60));
+        setGenerationError([`최종 검증 요청 한도에 도달했습니다. ${waitSeconds}초 뒤 자동으로 다시 시도합니다.`]);
+        for (let remaining = waitSeconds; remaining > 0; remaining -= 1) {
+          setGenerationRetrySeconds(remaining);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        setGenerationRetrySeconds(0);
+        setGenerationBusy(false);
+        await finalizeWholeDeck(automaticRetry + 1);
+        return;
+      }
+      if (response.error?.code === "GEMINI_RATE_LIMITED") {
+        setGenerationError(["최종 검증 한도가 계속 초과됩니다. 잠시 후 다시 시도하고, 반복되면 유료 한도 전환을 검토해주세요."]);
+        return;
+      }
+      if (response.error) {
+        setGenerationError(response.error.reasons);
+        return;
+      }
+      const results = response.results ?? [];
+      const cards = Object.fromEntries(results.filter((result) => result.accepted && result.card).map((result) => [result.slot, result.card as GeneratedCard]));
+      updateActiveDeck((deck) => ({
+        ...deck,
+        generatedCards: { ...deck.generatedCards, ...cards },
+        completedSlotIds: resolvedCardSlots.filter((slot) => cards[slot.id]).map((slot) => slot.id),
+      }));
+      const failed = results.find((result) => !result.accepted);
+      if (failed) {
+        setSelectedSlotId(failed.slot);
+        setGenerationError(failed.error?.reasons ?? ["일부 카드를 확정하지 못했습니다."]);
+      }
+    } catch (error) {
+      setGenerationError([error instanceof Error ? error.message : "최종 덱 검증 중 오류가 발생했습니다."]);
+    } finally {
+      setGenerationBusy(false);
+    }
+  };
 
   return (
     <main className="creation-shell" aria-labelledby="creation-title">
@@ -362,6 +514,9 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
             <span>제작 완료</span>
             <strong>{completedCount} <small>/ 7</small></strong>
           </div>
+          <p className="card-ai-mode" role="status">
+            {cardAiMode === "live" ? "실제 AI 모드 · 최종 검증 시 Gemini 1회" : "개발 모드 · Gemini 호출 0회"}
+          </p>
         </div>
 
         <nav className="deck-switcher" aria-label="내 덱 목록">
@@ -472,11 +627,55 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
                       ...deck.drafts,
                       [selectedSlot.id]: event.target.value,
                     },
+                    completedSlotIds: deck.completedSlotIds.filter((slotId) => slotId !== selectedSlot.id),
+                    generatedCards: Object.fromEntries(
+                      Object.entries(deck.generatedCards).filter(([slotId]) => slotId !== selectedSlot.id),
+                    ),
                   }))
                 }
                 placeholder="예: 그림자 속에서 나타나 적을 얼려버리는 암살자"
               />
             </label>
+
+            {selectedGeneratedCard ? (
+              <section className="creation-result" aria-label={`${selectedGeneratedCard.name} 생성 결과`}>
+                <header>
+                  <div>
+                    <span>확정 카드</span>
+                    <h3>{selectedGeneratedCard.name}</h3>
+                  </div>
+                  <b>{selectedGeneratedCard.grade ? `${selectedGeneratedCard.grade}성` : "조커"}</b>
+                </header>
+                <p>{selectedGeneratedCard.description}</p>
+                <dl>
+                  {selectedGeneratedCard.type === "character" ? (
+                    <>
+                      <div><dt>공격력</dt><dd>{selectedGeneratedCard.attack}</dd></div>
+                      <div><dt>표시 체력</dt><dd>{selectedGeneratedCard.effectiveMaxHealth}</dd></div>
+                    </>
+                  ) : selectedGeneratedCard.type === "effect" ? (
+                    <div><dt>고정턴</dt><dd>{selectedGeneratedCard.fixedTurns}</dd></div>
+                  ) : (
+                    <div><dt>종류</dt><dd>1회성 조커</dd></div>
+                  )}
+                </dl>
+                {selectedGeneratedCard.creationDiagnostics ? (
+                  <div className="creation-result-budget">
+                    {(selectedGeneratedCard.creationDiagnostics.abilities ?? []).map((ability) => (
+                      <p key={ability.programId}>{ability.formula}</p>
+                    ))}
+                    <strong>{selectedGeneratedCard.creationDiagnostics.summary}</strong>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {generationError.length > 0 ? (
+              <section className="creation-rejection" role="alert">
+                <strong>카드를 확정하지 못했습니다.</strong>
+                {generationError.map((reason, index) => <p key={`${reason}-${index}`}>{reason}</p>)}
+              </section>
+            ) : null}
 
             <div className="editor-footer">
               <p>
@@ -493,8 +692,13 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
                   </>
                 )}
               </p>
-              <button className="generate-button" type="button" disabled>
-                {activeDeck.builtIn ? "기본 제공" : "카드 생성"}
+              <button
+                className="generate-button"
+                type="button"
+                disabled={activeDeck.builtIn || cardAiMode === "live" || generationBusy || !selectedDraft.trim()}
+                onClick={() => void generateSelectedCard()}
+              >
+                {activeDeck.builtIn ? "기본 제공" : cardAiMode === "live" ? "최종 일괄 검증 사용" : generationRetrySeconds > 0 ? `${generationRetrySeconds}초 후 재시도` : generationBusy ? "생성 중…" : selectedGeneratedCard ? "미리보기 갱신" : "개발 미리보기"}
                 <span aria-hidden="true">→</span>
               </button>
             </div>
@@ -544,6 +748,14 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
                 ))}
               </div>
             </div>
+            <button
+              className="generate-button"
+              type="button"
+              disabled={activeDeck.builtIn || generationBusy}
+              onClick={() => void finalizeWholeDeck()}
+            >
+              {generationRetrySeconds > 0 ? `${generationRetrySeconds}초 후 재시도` : generationBusy ? "덱 검증 중…" : "7장 최종 일괄 검증"}
+            </button>
           </aside>
         </div>
       </section>
@@ -730,6 +942,7 @@ function RoomScreen({
         roomSession.room.code,
         roomSession.playerId,
         ready,
+        ready && !selectedDeck.builtIn ? Object.values(selectedDeck.generatedCards) : undefined,
       );
       setRoomSnapshot(room);
       if (ready) {

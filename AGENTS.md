@@ -23,21 +23,28 @@ DIY_card_game/
 │  ├─ page.tsx                  # 시작·카드 제작·방 만들기·방 입장 화면 이동
 │  ├─ gameplay.tsx              # 온라인 게임 필드와 가짜 데이터 1인 전투 검증 화면
 │  ├─ room-client.ts            # 방·게임 API 요청과 폴링용 데이터 형식
+│  ├─ card-client.ts            # 구조화 카드 후보 확정 API 요청·응답 형식
 │  ├─ globals.css               # 전체 화면 디자인과 반응형 스타일
 │  ├─ layout.tsx                # 공통 레이아웃과 사이트 정보
 │  ├─ chatgpt-auth.ts           # 초기 템플릿 제공 파일
 │  └─ api/rooms/                # 로컬 룸 생성·참가·조회·준비 상태 API
+│  └─ api/cards/                # AI 구조화 카드 결과 검증·관리자 대기열 조회 API
+│  └─ api/health/               # Render 헬스체크 API
 │
 ├─ docs/
 │  ├─ HANDOFF.md                 # 기존 구현 현황·제한·다음 작업 인수인계
 │  └─ reference/                # 규칙 등 참고용 원문 보관
 │     ├─ 카드게임_규칙_초안_목차포함.md
-│     └─ DESIGN_PRINCIPLES.md    # 프론트엔드 디자인 참고 원칙
+│     ├─ DESIGN_PRINCIPLES.md    # 프론트엔드 디자인 참고 원칙
+│     └─ GEMINI_EXPERIMENT_LOG.md # 실제 Gemini 호출 횟수·결과·후속 조치
 │
 ├─ lib/
 │  ├─ game/
 │  │  ├─ core.mjs               # 전투·파워 스코어·카드 후보 계산 순수 함수
 │  │  ├─ ability-review.mjs     # 미확정 능력 검토·계수 승인 저장소 로직
+│  │  ├─ ability-runtime.mjs    # 자유 문장 능력 실행 스키마·검증·결정론적 실행
+│  │  ├─ card-creation.mjs      # AI 구조화 카드 결과의 슬롯·능력·예산 확정 검증
+│  │  ├─ card-creation-store.mjs # 카드 생성 검토 대기열을 공유하는 로컬 저장소
 │  │  ├─ engine.mjs             # 덱·드로우·핸드·필드·턴 보조 순수 함수
 │  │  ├─ default-deck.mjs       # 모든 플레이어에게 제공하는 고정 기본 테스트 덱
 │  │  └─ session.mjs            # 온라인 게임 시작 상태·개인별 공개 데이터 생성
@@ -48,9 +55,17 @@ DIY_card_game/
 ├─ drizzle/                     # 초기 템플릿의 데이터베이스 설정
 ├─ examples/                    # 초기 템플릿 예제
 ├─ public/                      # 정적 파일
+│  ├─ manifest.json            # 모바일 홈 화면 설치용 웹 앱 정보
+│  ├─ icon-192.png              # Android/PWA 앱 아이콘
+│  ├─ icon-512.png              # 고해상도 PWA 앱 아이콘
+│  ├─ icon-maskable-512.png     # Android 마스커블 앱 아이콘
+│  └─ apple-touch-icon.png      # iOS 홈 화면 앱 아이콘
 ├─ tests/
 │  ├─ game-core.test.mjs        # 핵심 게임 규칙 자동 검증
 │  ├─ ability-review.test.mjs   # 미확정 능력 반려·승인 검증
+│  ├─ ability-runtime.test.mjs  # 능력 실행 스키마·정렬·진화 실행 검증
+│  ├─ card-intent.test.mjs      # 제작 원문과 AI 행동 분류의 명시적 불일치 검증
+│  ├─ card-creation.test.mjs    # 구조화 카드 생성 결과·반려 대기열 검증
 │  ├─ game-engine.test.mjs      # 덱·드로우·필드 진행 규칙 자동 검증
 │  ├─ default-deck.test.mjs      # 기본 테스트 덱 구성·복제·표시 체력 검증
 │  ├─ game-session.test.mjs      # 온라인 시작 핸드·공용 상태·비공개 정보 검증
@@ -59,6 +74,7 @@ DIY_card_game/
 ├─ worker/                      # 배포 실행 영역
 │
 ├─ package.json                 # 실행 명령과 패키지 목록
+├─ render.yaml                  # Render Blueprint 서비스·비밀값·헬스체크 설정
 ├─ vite.config.ts               # 웹 빌드 설정
 └─ tsconfig.json                # TypeScript 설정
 ```

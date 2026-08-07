@@ -62,14 +62,27 @@ export async function PATCH(request: Request, context: RouteContext) {
         | "vacant-character"
         | "champion-turn-end"
         | "champion-swap"
+        | "champion-withdraw"
+        | "champion-effect"
         | "turn-effect"
         | "reaction-claim"
         | "reaction-joker"
         | "joker-confirm";
       playerId?: string;
       ready?: boolean;
+      deckCards?: unknown[];
       cardInstanceId?: string;
       expectedRevision?: number;
+      abilitySelection?: {
+        cardInstanceIds?: string[];
+        replacementInstanceId?: string;
+        slotIndex?: number;
+        byProgramId?: Record<string, {
+          cardInstanceIds?: string[];
+          replacementInstanceId?: string;
+          slotIndex?: number;
+        }>;
+      };
     };
     const code = await getCode(context);
     let room;
@@ -95,6 +108,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         body.playerId,
         body.cardInstanceId,
         body.expectedRevision,
+        body.abilitySelection,
       );
     } else if (body.action === "champion-turn-end") {
       room = roomStore.finishChampionMainTurn(
@@ -109,12 +123,26 @@ export async function PATCH(request: Request, context: RouteContext) {
         body.cardInstanceId,
         body.expectedRevision,
       );
+    } else if (body.action === "champion-withdraw") {
+      room = roomStore.withdrawChampionCard(
+        code,
+        body.playerId,
+        body.expectedRevision,
+      );
+    } else if (body.action === "champion-effect") {
+      room = roomStore.submitChampionEffectCard(
+        code,
+        body.playerId,
+        body.cardInstanceId,
+        body.expectedRevision,
+      );
     } else if (body.action === "turn-effect") {
       room = roomStore.submitTurnEffectCard(
         code,
         body.playerId,
         body.cardInstanceId ?? null,
         body.expectedRevision,
+        body.abilitySelection,
       );
     } else if (body.action === "reaction-claim") {
       room = roomStore.claimReaction(
@@ -128,6 +156,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         body.playerId,
         body.cardInstanceId,
         body.expectedRevision,
+        body.abilitySelection,
       );
     } else if (body.action === "joker-confirm") {
       room = roomStore.confirmJokerCard(
@@ -137,7 +166,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         body.expectedRevision,
       );
     } else {
-      room = roomStore.setPlayerReady(code, body.playerId, body.ready);
+      room = roomStore.setPlayerReady(code, body.playerId, body.ready, body.deckCards);
     }
     return Response.json({ room });
   } catch (error) {

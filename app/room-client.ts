@@ -27,7 +27,26 @@ export type RoomGameCard = {
   description: string;
   attack?: number;
   effectiveMaxHealth?: number;
+  currentHealth?: number;
   fixedTurns?: number;
+  selectionHints: Array<{
+    programId: string;
+    kind: "reduce-fixed-turns" | "destroy-effect" | "force-discard" | "force-replace";
+    target?: "champion" | "challenger" | "owner";
+    amount?: number;
+    replacementRule?: "lowest-grade" | "highest-grade" | "random" | "random-grade-at-most" | "random-grade-at-least";
+    gradeLimit?: number;
+  }>;
+};
+
+export type AbilitySelectionValue = {
+  cardInstanceIds?: string[];
+  replacementInstanceId?: string;
+  slotIndex?: number;
+};
+
+export type AbilitySelection = AbilitySelectionValue & {
+  byProgramId?: Record<string, AbilitySelectionValue>;
 };
 
 export type RoomGamePlayer = {
@@ -100,7 +119,9 @@ export type RoomGameBattleResult = {
     | "champion-wins"
     | "challenger-wins"
     | "double-ko"
+    | "mutual-attack-disabled"
     | "joker-destroyed-champion"
+    | "ability-destroyed-champion"
     | "unopposed-ascension";
   rounds: number;
   champion: RoomGameFieldCharacter | null;
@@ -188,11 +209,12 @@ export async function setOnlinePlayerReady(
   code: string,
   playerId: string,
   ready: boolean,
+  deckCards?: unknown[],
 ) {
   const response = await fetch(`/api/rooms/${encodeURIComponent(code)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "ready", playerId, ready }),
+    body: JSON.stringify({ action: "ready", playerId, ready, deckCards }),
   });
   const data = await readResponse<RoomResponse>(response);
   if (!data.room) {
@@ -305,16 +327,43 @@ export function swapOnlineChampion(
   );
 }
 
+export function withdrawOnlineChampion(
+  code: string,
+  playerId: string,
+  expectedRevision: number,
+) {
+  return submitOnlineGameAction(
+    code,
+    { action: "champion-withdraw", playerId, expectedRevision },
+    "챔피언 자진하차를 처리하지 못했습니다.",
+  );
+}
+
 export function submitOnlineTurnEffect(
   code: string,
   playerId: string,
   cardInstanceId: string | null,
   expectedRevision: number,
+  abilitySelection?: AbilitySelection,
 ) {
   return submitOnlineGameAction(
     code,
-    { action: "turn-effect", playerId, cardInstanceId, expectedRevision },
+    { action: "turn-effect", playerId, cardInstanceId, expectedRevision, abilitySelection },
     "효과 카드 선택을 처리하지 못했습니다.",
+  );
+}
+
+export function submitOnlineChampionEffect(
+  code: string,
+  playerId: string,
+  cardInstanceId: string,
+  expectedRevision: number,
+  abilitySelection?: AbilitySelection,
+) {
+  return submitOnlineGameAction(
+    code,
+    { action: "champion-effect", playerId, cardInstanceId, expectedRevision, abilitySelection },
+    "챔피언 효과 카드를 제출하지 못했습니다.",
   );
 }
 
@@ -335,10 +384,11 @@ export function submitOnlineReactionJoker(
   playerId: string,
   cardInstanceId: string,
   expectedRevision: number,
+  abilitySelection?: AbilitySelection,
 ) {
   return submitOnlineGameAction(
     code,
-    { action: "reaction-joker", playerId, cardInstanceId, expectedRevision },
+    { action: "reaction-joker", playerId, cardInstanceId, expectedRevision, abilitySelection },
     "조커 카드를 제출하지 못했습니다.",
   );
 }

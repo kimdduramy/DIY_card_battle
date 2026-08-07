@@ -67,6 +67,16 @@ test("덱 준비 상태는 같은 방을 조회하는 모든 참가자에게 반
   assert.equal(room.revision, 3);
 });
 
+test("서버 검증을 통과하지 못한 사용자 덱으로는 준비할 수 없다", () => {
+  const store = createRoomStore({ codeFactory: () => "BADDEK", idFactory: (() => { let index = 0; return () => `bad-deck-${++index}`; })() });
+  const host = store.createRoom({ capacity: 3 });
+  assert.throws(
+    () => store.setPlayerReady(host.room.code, host.playerId, true, [{ id: "tampered" }]),
+    (error) => error.code === "INVALID_PLAYER_DECK",
+  );
+  assert.equal(store.getRoom(host.room.code, host.playerId).players[0].ready, false);
+});
+
 test("방장은 설정 인원이 모두 참가하고 준비했을 때 게임을 시작한다", () => {
   const store = createTestStore();
   const host = store.createRoom({ capacity: 3 });
