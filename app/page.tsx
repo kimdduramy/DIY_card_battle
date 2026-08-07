@@ -53,6 +53,7 @@ type DeckDraft = {
   name: string;
   sixStarType: HighGradeType | null;
   drafts: Record<string, string>;
+  descriptions: Record<string, string>;
   images: Record<string, string>;
   completedSlotIds: string[];
   generatedCards: Record<string, GeneratedCard>;
@@ -79,6 +80,7 @@ function isDeckDraft(value: unknown): value is DeckDraft {
     Object.values(deck.drafts).every((description) =>
       typeof description === "string"
     ) &&
+    (deck.descriptions === undefined || (typeof deck.descriptions === "object" && deck.descriptions !== null && !Array.isArray(deck.descriptions) && Object.values(deck.descriptions).every((description) => typeof description === "string"))) &&
     (deck.images === undefined || (typeof deck.images === "object" && deck.images !== null && !Array.isArray(deck.images) && Object.values(deck.images).every((image) => typeof image === "string"))) &&
     Array.isArray(deck.completedSlotIds) &&
     deck.completedSlotIds.every((slotId) => typeof slotId === "string") &&
@@ -88,7 +90,7 @@ function isDeckDraft(value: unknown): value is DeckDraft {
 }
 
 function createDefaultDeck(): DeckDraft {
-  return { ...(createDefaultTestDeckDraft() as DeckDraft), images: {}, generatedCards: {} };
+  return { ...(createDefaultTestDeckDraft() as DeckDraft), descriptions: {}, images: {}, generatedCards: {} };
 }
 
 function createDeck(number: number): DeckDraft {
@@ -97,6 +99,7 @@ function createDeck(number: number): DeckDraft {
     name: `덱 ${number}`,
     sixStarType: null,
     drafts: {},
+    descriptions: {},
     images: {},
     completedSlotIds: [],
     generatedCards: {},
@@ -125,7 +128,7 @@ function readStoredDeckState() {
     const userDecks = Array.isArray(storedState.decks)
       ? storedState.decks
           .filter(isDeckDraft)
-          .map((deck) => ({ ...deck, images: deck.images ?? {}, generatedCards: deck.generatedCards ?? {} }))
+          .map((deck) => ({ ...deck, descriptions: deck.descriptions ?? {}, images: deck.images ?? {}, generatedCards: deck.generatedCards ?? {} }))
           .filter((deck) => deck.id !== DEFAULT_TEST_DECK_ID)
       : [];
     const decks = [createDefaultDeck(), ...userDecks];
@@ -393,7 +396,9 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
     selectedSlot.id === "private-grade-5";
   const completedCount = activeDeck.completedSlotIds.length;
   const selectedDraft = drafts[selectedSlot.id] ?? "";
+  const selectedDescription = activeDeck.descriptions[selectedSlot.id] ?? "";
   const selectedImage = activeDeck.images[selectedSlot.id] ?? "";
+  const selectedCreationText = `${selectedDraft.trim()}\n설명: ${selectedDescription.trim()}`.trim();
   const selectedGeneratedCard = activeDeck.generatedCards[selectedSlot.id];
   const selectedRequestedType: HighGradeType | undefined = isHighGradeSlot && sixStarType
     ? selectedSlot.id === "private-grade-6"
@@ -416,7 +421,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
     try {
       const result = await generateCardFromDraft({
         slot: selectedSlot.id,
-        draftText: selectedDraft,
+        draftText: selectedCreationText,
         ...(selectedRequestedType ? { requestedType: selectedRequestedType } : {}),
       });
       if (!result.accepted || !result.card) {
@@ -466,7 +471,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
     }
     const deckDrafts = resolvedCardSlots.map((slot) => ({
       slot: slot.id,
-      draftText: drafts[slot.id],
+      draftText: `${String(drafts[slot.id] ?? "").trim()}\n설명: ${String(activeDeck.descriptions[slot.id] ?? "").trim()}`.trim(),
       ...(slot.id === "private-grade-6" ? { requestedType: sixStarType } : {}),
       ...(slot.id === "private-grade-5" ? { requestedType: sixStarType === "character" ? "effect" as const : "character" as const } : {}),
     }));
@@ -635,8 +640,8 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
             )}
 
             <label className="idea-field" htmlFor="card-idea">
-              <span>카드 설명</span>
-              <small>제작 지시와 실제 카드 문구를 나누고, 실제 문구는 `설명:` 뒤에 적어주세요.</small>
+              <span>카드 제작 지시</span>
+              <small>카드 이름, 스탯, 능력과 발동 조건을 적어주세요.</small>
               <textarea
                 id="card-idea"
                 name="card-idea"
@@ -656,7 +661,26 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
                     ),
                   }))
                 }
-                placeholder={`예:\n이름: 그림자 암살자\n능력: 등장할 때 상대 챔피언을 1턴 동안 공격 불가로 만든다.\n설명: 어둠 속에서 소리 없이 나타난다.`}
+                placeholder={`예:\n이름: 그림자 암살자\n능력: 등장할 때 상대 챔피언을 1턴 동안 공격 불가로 만든다.`}
+              />
+            </label>
+
+            <label className="idea-field card-flavor-field" htmlFor="card-description">
+              <span>실제 카드 설명</span>
+              <small>게임 카드에 표시될 문구만 적어주세요. 스탯과 능력은 여기에 적지 않습니다.</small>
+              <textarea
+                id="card-description"
+                name="card-description"
+                rows={3}
+                value={selectedDescription}
+                readOnly={activeDeck.builtIn}
+                onChange={(event) => updateActiveDeck((deck) => ({
+                  ...deck,
+                  descriptions: { ...deck.descriptions, [selectedSlot.id]: event.target.value },
+                  completedSlotIds: deck.completedSlotIds.filter((slotId) => slotId !== selectedSlot.id),
+                  generatedCards: Object.fromEntries(Object.entries(deck.generatedCards).filter(([slotId]) => slotId !== selectedSlot.id)),
+                }))}
+                placeholder="예: 어둠 속에서 소리 없이 나타난다."
               />
             </label>
 
