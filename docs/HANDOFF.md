@@ -173,6 +173,8 @@ AI 생성 전에도 대기실·준비·시작을 검증하도록 수정 불가 �
 
 57. **Render 방식 로컬 기동 검증(2026-08-07):** 빌드 산출물을 `npm run start -- --host 0.0.0.0 --port 3100`으로 실행해 루트 200, `/api/health`의 `ok:true`·`persistence:memory`, `/api/cards`의 정상 JSON 응답을 확인한 뒤 서버를 종료했다. 로컬 환경에는 `CARD_AI_MODE`를 설정하지 않아 `development`였으며 Render Blueprint에서는 `live`로 지정되어 있다. Gemini 실호출 0회, 누적 5회.
 
+58. **Render 실배포 완료(2026-08-07):** GitHub `main` 커밋 `df5c560`을 Blueprint로 동기화해 `https://diy-card-game.onrender.com`에 배포했다. 메인 화면 200, `/api/health` 200 및 `persistence:memory`, `/api/cards` 200 및 `aiMode:live`를 확인했다. 실제 배포 서버에서 3인 임시 방을 생성·조회해 6자리 코드·정원·참가자 상태를 확인한 뒤 방장 퇴장으로 즉시 삭제했다. Gemini 실호출 0회, 누적 5회.
+
 ## 9. 다음 작업 순서
 
 1. 캐릭터 발동과 상태이상·필드 조작·카드 조작·무효화를 작은 묶음으로 구현하고 각 묶음의 온라인 발동·레이어/LIFO 테스트 추가
