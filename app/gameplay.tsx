@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { calculateEffectiveHealth } from "@/lib/game/core.mjs";
 import {
@@ -1029,11 +1030,11 @@ function OnlineGameplayScreen({
           </div>
         </section>
 
-        {selectedCard && selectedCardPopout ? <article className="battle-hand-card battle-hand-card-popout" aria-hidden="true" style={selectedCardPopout}>
+        {selectedCard && selectedCardPopout && typeof document !== "undefined" ? createPortal(<article className="battle-hand-card battle-hand-card-popout" aria-hidden="true" style={selectedCardPopout}>
           <span>{getOnlineCardType(selectedCard)}</span>
           <strong>{selectedCard.name}</strong>
           <b>{selectedCard.type === "character" ? `공 ${selectedCard.attack} · 체 ${selectedCard.currentHealth ?? selectedCard.effectiveMaxHealth}${selectedCard.currentHealth !== undefined ? `/${selectedCard.effectiveMaxHealth}` : ""}` : selectedCard.type === "effect" ? `지속 ${selectedCard.fixedTurns}턴` : "조커 · 즉시"}</b>
-        </article> : null}
+        </article>, document.body) : null}
 
         <aside className="battle-controls" aria-label="온라인 게임 상태">
           <span>현재 단계</span>

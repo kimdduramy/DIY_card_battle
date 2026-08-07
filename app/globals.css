@@ -1211,7 +1211,7 @@ textarea:focus-visible {
 
 .battle-hand-card-popout {
   position: fixed;
-  z-index: 60;
+  z-index: 10000;
   min-width: 0;
   border-color: var(--ink);
   background: var(--ink);
