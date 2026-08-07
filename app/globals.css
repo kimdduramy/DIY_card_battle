@@ -86,7 +86,31 @@ textarea:focus-visible {
   z-index: 2;
   padding: 5px 12px;
   background: var(--paper);
-  justify-content: flex-end;
+  justify-content: space-between;
+}
+
+.home-card-tools,
+.workshop-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.home-card-tools button,
+.workshop-nav button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.home-card-tools button:hover,
+.workshop-nav button:hover,
+.workshop-nav button.is-active {
+  background: var(--ink);
+  color: var(--white);
 }
 
 .brand {
@@ -2102,6 +2126,21 @@ textarea:focus-visible {
   line-height: 1.65;
 }
 
+.idea-field input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 15px;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  outline: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.idea-field input::placeholder {
+  color: var(--line);
+}
+
 .idea-field textarea::placeholder {
   color: var(--line);
 }
@@ -2132,6 +2171,84 @@ textarea:focus-visible {
 .card-image-actions input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .card-image-actions .is-disabled { opacity: 0.5; cursor: not-allowed; }
 .creation-result-image { display: block; width: 100%; max-height: 280px; border-bottom: 3px solid var(--ink); object-fit: cover; }
+
+.creation-workspace-single {
+  max-width: 880px;
+}
+
+.library-page {
+  border: 4px solid var(--ink);
+  background: var(--white);
+}
+
+.library-page > header {
+  display: flex;
+  min-height: 64px;
+  padding: 12px 18px;
+  border-bottom: 4px solid var(--ink);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.library-page > header h2,
+.library-page > header p {
+  margin: 0;
+}
+
+.library-card-grid {
+  display: grid;
+  padding: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.library-card-grid .creation-result {
+  margin: 0;
+  align-content: start;
+}
+
+.library-card-grid .creation-result > small {
+  padding: 0 12px 12px;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.library-card-actions {
+  display: flex;
+  padding: 10px;
+  border-top: 3px solid var(--ink);
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.library-card-actions button,
+.empty-workshop button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.library-card-actions button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.empty-workshop {
+  display: grid;
+  min-height: 280px;
+  padding: 32px;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+}
+
+.deck-builder {
+  max-width: 980px;
+}
 
 .battle-card-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.32; }
 .battle-card-body > :not(.battle-card-image) { position: relative; z-index: 1; }
@@ -2705,6 +2822,26 @@ textarea:focus-visible {
 }
 
 @media (max-width: 620px) {
+  .creation-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .workshop-nav {
+    order: 3;
+    width: 100%;
+  }
+
+  .workshop-nav button {
+    min-width: 0;
+    padding: 0 8px;
+    flex: 1;
+  }
+
+  .library-card-grid {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
   .stage-label,
   .title-lockup p {
     display: none;

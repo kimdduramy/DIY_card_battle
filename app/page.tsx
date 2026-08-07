@@ -20,7 +20,7 @@ import {
   type RoomSnapshot,
 } from "./room-client";
 
-type Screen = "home" | "create" | "host" | "join" | "play";
+type Screen = "home" | "create" | "library" | "deck" | "host" | "join" | "play";
 type HighGradeType = "character" | "effect";
 type GeneratedCard = {
   id: string;
@@ -1418,7 +1418,7 @@ export default function Home() {
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (screen === "create" && creatorReturnScreen) {
+        if (["create", "library", "deck"].includes(screen) && creatorReturnScreen) {
           setScreen(creatorReturnScreen);
           setCreatorReturnScreen(null);
           return;
@@ -1450,9 +1450,11 @@ export default function Home() {
     setScreen("home");
   };
 
-  if (screen === "create") {
+  if (["create", "library", "deck"].includes(screen)) {
     return (
       <CardWorkshop
+        mode={screen as "create" | "library" | "deck"}
+        onNavigate={(next) => setScreen(next)}
         onBack={() => {
           const nextScreen = creatorReturnScreen;
           setCreatorReturnScreen(null);
@@ -1478,6 +1480,10 @@ export default function Home() {
       <section className="game-stage" aria-hidden={menuLocked}>
         <header className="game-topbar">
           <span className="stage-label">3—10 PLAYERS · LANDSCAPE</span>
+          <nav className="home-card-tools" aria-label="카드 관리 메뉴">
+            <button type="button" disabled={menuLocked} onClick={() => setScreen("create")}>카드 만들기</button>
+            <button type="button" disabled={menuLocked} onClick={() => setScreen("library")}>보관함</button>
+          </nav>
         </header>
 
         <div className="start-content">
@@ -1522,12 +1528,12 @@ export default function Home() {
             disabled={menuLocked}
             onClick={() => {
               setCreatorReturnScreen(null);
-              setScreen("create");
+              setScreen("deck");
             }}
           >
             <span className="diamond-content">
-              <strong>카드 제작</strong>
-              <small>CARD MAKER</small>
+              <strong>덱 구성하기</strong>
+              <small>DECK BUILDER</small>
             </span>
           </button>
         </nav>
