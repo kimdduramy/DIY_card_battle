@@ -222,3 +222,4 @@ npm run build
 ## 2026-08-07 자기 피해와 카드 원본 스키마
 - `damage-character`는 `champion`, `challenger` 외에 `self` 대상을 허용하며, 실행 시 능력 원천 캐릭터의 현재 필드 역할로 해석한다.
 - Gemini `actionSchema`에 진화·강제 삽입용 `cardTemplate` 구조를 명시했다.
+- 캐릭터 대상 행동 `damage-character`, `disable-attack`, `destroy-character`는 `opponent`를 허용한다. 능력 원천이 챔피언이면 도전자, 도전자이면 챔피언으로 결정하며 원천이 필드에 없으면 불발한다.

@@ -198,6 +198,35 @@ test("캐릭터 피해의 self 대상은 능력을 가진 필드 캐릭터로 �
   assert.equal(result.events.at(-1).role, "champion");
 });
 
+test("opponent 대상은 능력 원천 캐릭터의 반대 필드 역할로 해석한다", () => {
+  const champion = { card: { instanceId: "champion-source", name: "수면술사" }, ownerId: "p1", currentHealth: 5, maxHealth: 5 };
+  const challenger = { card: { instanceId: "challenger-source", name: "갸루" }, ownerId: "p2", currentHealth: 5, maxHealth: 5 };
+  const state = {
+    players: [{ id: "p1", life: 40 }, { id: "p2", life: 40 }], champion, challenger,
+    publicDeck: [], privateDecks: { p1: [], p2: [] }, discardPile: [], logs: [],
+  };
+  const sleep = makeProgram({
+    id: "sleep-opponent", cardType: "character", trigger: "before-battle",
+    effectType: "statusEffect", magnitude: 1, scope: "singleRole",
+    duration: { kind: "combat" },
+    action: { kind: "disable-attack", target: "opponent" },
+    runtimeSourceInstanceId: "champion-source",
+  });
+  const destroy = makeProgram({
+    id: "destroy-opponent", cardType: "character", trigger: "before-battle",
+    effectType: "destruction", magnitude: 1, scope: "singleRole",
+    duration: { kind: "once" },
+    action: { kind: "destroy-character", target: "opponent" },
+    runtimeSourceInstanceId: "challenger-source",
+  });
+  const slept = executeAbilityPrograms({ state, programs: [sleep], trigger: "before-battle", ownerId: "p1" });
+  assert.equal(slept.challenger.attackDisabled, true);
+  assert.equal(slept.champion.attackDisabled, undefined);
+  const destroyed = executeAbilityPrograms({ state, programs: [destroy], trigger: "before-battle", ownerId: "p2" });
+  assert.equal(destroyed.champion, null);
+  assert.equal(destroyed.challenger.card.instanceId, "challenger-source");
+});
+
 test("고정 진화는 만난 카드 조건을 확인하고 덱 소모 없이 새 진화체를 만든다", () => {
   const evolution = makeProgram({
     id: "embedded-evolution", cardType: "character", sourceText: "훈련병을 만나면 기사로 진화",
