@@ -9,7 +9,7 @@
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
-    "test": "node --test tests/game-core.test.mjs tests/ability-review.test.mjs tests/ability-runtime.test.mjs tests/card-creation.test.mjs tests/card-intent.test.mjs tests/development-card-generator.test.mjs tests/gemini-card-generator.test.mjs tests/game-engine.test.mjs tests/default-deck.test.mjs tests/game-session.test.mjs tests/room-store.test.mjs",
+    "test": "node --test tests/game-core.test.mjs tests/ability-review.test.mjs tests/ability-runtime.test.mjs tests/card-creation.test.mjs tests/card-intent.test.mjs tests/card-library.test.mjs tests/development-card-generator.test.mjs tests/gemini-card-generator.test.mjs tests/game-engine.test.mjs tests/default-deck.test.mjs tests/game-session.test.mjs tests/room-store.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate"
   },

@@ -1,6 +1,9 @@
 export type CardCreationResponse = {
   accepted: boolean;
   card?: Record<string, unknown>;
+  candidate?: Record<string, unknown>;
+  requiresReference?: boolean;
+  references?: Array<{ programId: string; kind: "designated-evolution" | "insert-card"; sourceText: string }>;
   diagnostics?: Record<string, unknown>;
   aiMode?: "development" | "live" | "provided";
   error?: {
@@ -35,8 +38,13 @@ export async function finalizeStructuredCard(input: {
 }
 
 export async function generateCardFromDraft(input: {
-  slot: string;
-  draftText: string;
+  type?: "character" | "effect" | "joker";
+  grade?: number | null;
+  name?: string;
+  description?: string;
+  abilityDescription?: string;
+  slot?: string;
+  draftText?: string;
   requestedType?: "character" | "effect";
 }) {
   const response = await fetch("/api/cards", {
@@ -49,19 +57,10 @@ export async function generateCardFromDraft(input: {
   return result;
 }
 
-export async function finalizeDeckDrafts(deckDrafts: Array<{
-  slot: string;
-  draftText: string;
-  requestedType?: "character" | "effect";
-}>) {
-  const response = await fetch("/api/cards", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ deckDrafts }),
-  });
-  const result = await response.json() as DeckFinalizationResponse;
-  if (!response.ok && !result.error && !result.results) throw new Error("최종 덱 검증 요청을 처리하지 못했습니다.");
-  return result;
+/** @deprecated 슬롯 기반 기존 화면이 제거되면 함께 삭제합니다. */
+export async function finalizeDeckDrafts(deckDrafts: Array<{ slot: string; draftText: string; requestedType?: "character" | "effect" }>) {
+  const response = await fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deckDrafts }) });
+  return await response.json() as DeckFinalizationResponse;
 }
 
 export async function getCardAiMode() {

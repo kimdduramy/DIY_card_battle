@@ -1,139 +1,81 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { generateCardCandidateWithGemini, generateDeckCandidatesWithGemini, GEMINI_CARD_FALLBACK_MODEL, GEMINI_CARD_MODEL } from "../lib/game/gemini-card-generator.mjs";
+import { generateCardCandidateWithGemini, GEMINI_CARD_FALLBACK_MODEL, GEMINI_CARD_MODEL } from "../lib/game/gemini-card-generator.mjs";
 import { getGeminiUsage } from "../lib/game/gemini-usage.mjs";
 
+const characterInput = { type: "character", grade: 3, name: "보급 병사", description: "보급을 담당한다.", abilityDescription: "등장할 때 카드 한 장을 뽑는다" };
+
 test("Gemini 카드 생성은 키를 브라우저 입력이 아닌 서버 인자로만 사용한다", async () => {
-  await assert.rejects(
-    generateCardCandidateWithGemini({ slot: "public-character-3", draftText: "병사", apiKey: "" }),
-    /GEMINI_API_KEY/,
-  );
+  await assert.rejects(generateCardCandidateWithGemini({ ...characterInput, apiKey: "" }), /GEMINI_API_KEY/);
 });
 
-test("Gemini 구조화 결과에 서버 확정 슬롯과 실행 스키마 값을 보충한다", async () => {
+test("슬롯 없이 타입·등급·이름·설명·능력설명으로 카드 한 장을 구조화한다", async () => {
   const usageBefore = getGeminiUsage();
   let request;
   const candidate = await generateCardCandidateWithGemini({
-    slot: "public-character-3",
-    draftText: "등장할 때 카드 한 장을 뽑는 병사",
+    ...characterInput,
     apiKey: "secret-test-key",
     fetchImpl: async (url, options) => {
       request = { url, options };
-      return new Response(JSON.stringify({
-        candidates: [{ content: { parts: [{ text: JSON.stringify({
-          name: "보급 병사",
-          description: "등장 시 카드 1장을 뽑는다.",
-          attack: 2,
-          health: 3,
-          runtimeAbilities: [{
-            id: "draw-one", sourceText: "등장 시 카드 1장 드로우", trigger: "on-play",
-            effectType: "draw", magnitude: 1, scope: "self", condition: "always",
-            duration: { kind: "once" }, action: { kind: "draw-cards", target: "owner", amount: 1 },
-          }],
-        }) }] } }],
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+        name: "다른 이름", description: "다른 설명", attack: 2, health: 3,
+        runtimeAbilities: [{ id: "draw-one", sourceText: "등장 시 카드 1장 드로우", trigger: "on-play", effectType: "draw", magnitude: 1, scope: "self", condition: "always", duration: { kind: "once" }, action: { kind: "draw-cards", target: "owner", amount: 1 } }],
+      }) }] } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
     },
   });
-
   assert.match(request.url, new RegExp(`${GEMINI_CARD_MODEL}:generateContent$`));
   assert.equal(request.options.headers["x-goog-api-key"], "secret-test-key");
-  assert.doesNotMatch(request.options.body, /secret-test-key/);
-  assert.doesNotMatch(request.options.body, /temperature|top_p|top_k/);
-  assert.match(request.options.body, /effectType draw/);
-  assert.match(request.options.body, /field-stats/);
-  assert.equal(candidate.pool, "public");
+  assert.doesNotMatch(request.options.body, /secret-test-key|temperature|top_p|top_k|확정 슬롯/);
+  assert.equal(candidate.name, characterInput.name);
+  assert.equal(candidate.description, characterInput.description);
   assert.equal(candidate.type, "character");
   assert.equal(candidate.grade, 3);
+  assert.equal(candidate.pool, undefined);
   assert.equal(candidate.runtimeAbilities[0].schemaVersion, 1);
-  assert.equal(candidate.runtimeAbilities[0].cardType, "character");
-  const usageAfter = getGeminiUsage();
-  assert.equal(usageAfter.total, usageBefore.total + 1);
-  assert.equal(usageAfter.succeeded, usageBefore.succeeded + 1);
+  assert.equal(getGeminiUsage().total, usageBefore.total + 1);
 });
 
 test("기본 모델이 제공되지 않을 때만 3.1 Flash-Lite로 한 번 폴백한다", async () => {
   const requestedModels = [];
   const candidate = await generateCardCandidateWithGemini({
-    slot: "public-joker",
-    draftText: "아무 효과가 없는 조커",
-    apiKey: "test",
+    type: "joker", grade: null, name: "빈 조커", description: "효과 없음", abilityDescription: "능력 없음", apiKey: "test",
     fetchImpl: async (url) => {
       requestedModels.push(url);
-      if (url.includes(GEMINI_CARD_MODEL)) {
-        return new Response(JSON.stringify({ error: { message: "model not available" } }), { status: 404 });
-      }
-      return new Response(JSON.stringify({
-        candidates: [{ content: { parts: [{ text: JSON.stringify({ name: "빈 조커", description: "효과 없음", runtimeAbilities: [] }) }] } }],
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      if (url.includes(GEMINI_CARD_MODEL)) return new Response(JSON.stringify({ error: { message: "model not available" } }), { status: 404 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ name: "빈 조커", description: "효과 없음", runtimeAbilities: [] }) }] } }] }), { status: 200 });
     },
   });
   assert.equal(requestedModels.length, 2);
   assert.match(requestedModels[1], new RegExp(`${GEMINI_CARD_FALLBACK_MODEL}:generateContent$`));
   assert.equal(candidate.type, "joker");
+  assert.equal(candidate.grade, null);
 });
 
 test("429 응답은 Gemini 재시도 시간을 보존한다", async () => {
-  await assert.rejects(
-    generateCardCandidateWithGemini({
-      slot: "public-joker",
-      draftText: "조커",
-      apiKey: "test",
-      fetchImpl: async () => new Response(JSON.stringify({
-        error: {
-          message: "quota exceeded",
-          details: [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "12.4s" }],
-        },
-      }), { status: 429, headers: { "Content-Type": "application/json" } }),
-    }),
-    (error) => error.status === 429 && error.retryAfterSeconds === 13,
-  );
+  await assert.rejects(generateCardCandidateWithGemini({
+    type: "joker", grade: null, name: "조커", description: "", abilityDescription: "능력 없음", apiKey: "test",
+    fetchImpl: async () => new Response(JSON.stringify({ error: { message: "quota exceeded", details: [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "12.4s" }] } }), { status: 429 }),
+  }), (error) => error.status === 429 && error.retryAfterSeconds === 13);
 });
 
-test("최종 덱 분류는 7개 설명을 Gemini 요청 한 번에 묶는다", async () => {
-  const deckDrafts = [
-    { slot: "public-character-3", draftText: "3성 캐릭터" },
-    { slot: "public-character-4", draftText: "4성 캐릭터" },
-    { slot: "public-effect-3", draftText: "3성 효과" },
-    { slot: "public-joker", draftText: "공용 조커" },
-    { slot: "private-grade-6", draftText: "6성 캐릭터", requestedType: "character" },
-    { slot: "private-grade-5", draftText: "5성 효과", requestedType: "effect" },
-    { slot: "private-joker", draftText: "개인 조커" },
-  ];
-  const cards = deckDrafts.map((draft) => ({
-    slot: draft.slot, name: draft.slot, description: draft.draftText, runtimeAbilities: [],
-    ...(draft.slot.includes("character") || draft.requestedType === "character" ? { attack: 1, health: 1 } : {}),
-    ...(draft.slot.includes("effect") || draft.requestedType === "effect" ? { fixedTurns: 1 } : {}),
-  }));
-  let calls = 0;
-  let body;
-  const generated = await generateDeckCandidatesWithGemini({
-    deckDrafts,
-    apiKey: "test",
-    fetchImpl: async (_url, options) => {
-      calls += 1;
-      body = options.body;
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ cards }) }] } }] }), { status: 200 });
-    },
-  });
-  assert.equal(calls, 1);
-  assert.equal(generated.length, 7);
-  assert.equal(generated[4].candidate.type, "character");
-  assert.equal(generated[5].candidate.type, "effect");
-  assert.doesNotMatch(body, /temperature|top_p|top_k/);
-});
-
-test("5성 슬롯은 6성과 반대인 요청 종류를 서버 후보에 고정한다", async () => {
+test("5·6성 requestedType은 선택한 제작 종류로 자동 고정한다", async () => {
   const candidate = await generateCardCandidateWithGemini({
-    slot: "private-grade-5",
-    requestedType: "effect",
-    draftText: "한 턴 동안 유지되는 효과",
-    apiKey: "test",
-    fetchImpl: async () => new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: JSON.stringify({ name: "잔향", description: "효과", fixedTurns: 1, runtimeAbilities: [] }) }] } }],
-    }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    type: "effect", grade: 5, requestedType: "effect", name: "잔향", description: "효과", abilityDescription: "한 턴 유지", apiKey: "test",
+    fetchImpl: async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ name: "잔향", description: "효과", fixedTurns: 1, runtimeAbilities: [] }) }] } }] }), { status: 200 }),
   });
   assert.equal(candidate.type, "effect");
   assert.equal(candidate.grade, 5);
-  assert.equal(candidate.fixedTurns, 1);
+});
+
+test("진화·삽입은 AI가 cardTemplate을 만들지 않고 대상 선택 단계로 넘긴다", async () => {
+  const candidate = await generateCardCandidateWithGemini({
+    type: "character", grade: 6, requestedType: "character", name: "진화 전사", description: "진화한다.", abilityDescription: "상대를 만나면 다른 카드로 진화", apiKey: "test",
+    fetchImpl: async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+      name: "진화 전사", description: "진화한다.", attack: 3, health: 3,
+      runtimeAbilities: [{ id: "evolve", sourceText: "진화", trigger: "before-battle", effectType: "evolution", magnitude: 1, scope: "self", condition: "specific", duration: { kind: "once" }, action: { kind: "designated-evolution", target: "self", encounter: { cardName: "상대", grade: 3 } } }],
+    }) }] } }] }), { status: 200 }),
+  });
+  assert.equal(candidate.runtimeAbilities[0].action.kind, "designated-evolution");
+  assert.equal(candidate.runtimeAbilities[0].action.cardTemplate, undefined);
 });

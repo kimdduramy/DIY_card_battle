@@ -401,7 +401,7 @@ test("강제 삽입은 새 인스턴스를 만들고 핸드 8장 제한을 즉�
       action: {
         kind: "insert-card",
         target: "championOwner",
-        cardTemplate: { name: "삽입 훈련병", type: "character", grade: 3, attack: 3, health: 3 },
+        cardTemplate: { name: "삽입 훈련병", type: "character", grade: 3, attack: 3, health: 3, runtimeAbilities: [{ schemaVersion: 1, id: "template-draw", cardType: "character", sourceText: "카드 1장을 뽑는다.", trigger: "on-play", effectType: "draw", magnitude: 1, scope: "self", condition: "always", duration: { kind: "once" }, action: { kind: "draw-cards", target: "owner", amount: 1 } }] },
       },
     }],
     trigger: "on-play",
@@ -411,6 +411,7 @@ test("강제 삽입은 새 인스턴스를 만들고 핸드 8장 제한을 즉�
   assert.equal(result.players[0].hand.length, 8);
   const inserted = result.players[0].hand.find((card) => card.generatedByInsertion);
   assert.equal(inserted.removeInsteadOfDiscard, true);
+  assert.equal(inserted.runtimeAbilities[0].id, `${inserted.instanceId}:template-draw`);
   assert.equal(new Set(result.players[0].hand.map((card) => card.instanceId)).size, 8);
 });
 

@@ -7,6 +7,7 @@ import {
   DEFAULT_TEST_DECK_ID,
 } from "../lib/game/default-deck.mjs";
 import GameplayScreen from "./gameplay";
+import CardWorkshop from "./card-workshop";
 import { finalizeDeckDrafts, generateCardFromDraft, getCardAiStatus, type GeminiUsage } from "./card-client";
 import {
   createOnlineRoom,
@@ -277,7 +278,7 @@ function SlotButton({
   );
 }
 
-function CreateScreen({ onBack }: { onBack: () => void }) {
+function LegacyCreateScreen({ onBack }: { onBack: () => void }) {
   const [selectedSlotId, setSelectedSlotId] = useState(cardSlots[0].id);
   const [decks, setDecks] = useState<DeckDraft[]>([createDefaultDeck()]);
   const [activeDeckId, setActiveDeckId] = useState(DEFAULT_TEST_DECK_ID);
@@ -1451,7 +1452,7 @@ export default function Home() {
 
   if (screen === "create") {
     return (
-      <CreateScreen
+      <CardWorkshop
         onBack={() => {
           const nextScreen = creatorReturnScreen;
           setCreatorReturnScreen(null);

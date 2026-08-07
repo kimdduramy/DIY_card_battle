@@ -4,7 +4,7 @@ import {
   getCardCreationReviews,
   rejectCardCreationReview,
 } from "../../../lib/game/card-creation-store.mjs";
-import { generateCardCandidateWithGemini, generateDeckCandidatesWithGemini } from "../../../lib/game/gemini-card-generator.mjs";
+import { generateCardCandidateWithGemini } from "../../../lib/game/gemini-card-generator.mjs";
 import { generateDevelopmentCardCandidate } from "../../../lib/game/development-card-generator.mjs";
 import { getGeminiUsage } from "../../../lib/game/gemini-usage.mjs";
 
@@ -13,25 +13,22 @@ const cardAiMode = process.env.CARD_AI_MODE === "live" ? "live" : "development";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    if (Array.isArray(body.deckDrafts)) {
-      const generated = cardAiMode === "live"
-        ? await generateDeckCandidatesWithGemini({ deckDrafts: body.deckDrafts })
-        : body.deckDrafts.map((draft) => ({ ...draft, candidate: generateDevelopmentCardCandidate(draft) }));
-      const results = generated.map((item) => ({ slot: item.slot, ...finalizeCardCreation(item) }));
-      const accepted = results.every((result) => result.accepted);
-      return Response.json({ accepted, aiMode: cardAiMode, results }, { status: accepted ? 200 : 422 });
-    }
-    if (!body.candidate && cardAiMode === "live") {
-      return Response.json({
-        accepted: false,
-        aiMode: cardAiMode,
-        error: { code: "LIVE_BATCH_REQUIRED", reasons: ["실제 AI 모드에서는 7장 최종 일괄 검증만 사용할 수 있습니다."] },
-      }, { status: 409 });
-    }
-    const candidate = body.candidate ?? (cardAiMode === "live"
+    let candidate = body.candidate ?? (cardAiMode === "live"
       ? await generateCardCandidateWithGemini(body)
       : generateDevelopmentCardCandidate(body));
-    const result = finalizeCardCreation({ ...body, candidate });
+    if (!body.candidate) {
+      candidate = { ...candidate, runtimeAbilities: (candidate.runtimeAbilities ?? []).map((program) => {
+        if (!["designated-evolution", "insert-card"].includes(program?.action?.kind)) return program;
+        const { cardTemplate: _ignoredTemplate, referenceCardId: _ignoredReference, ...action } = program.action;
+        return { ...program, action };
+      }) };
+    }
+    const pendingReferences = (candidate.runtimeAbilities ?? []).filter((program) => ["designated-evolution", "insert-card"].includes(program?.action?.kind) && !program.action.referenceCardId);
+    if (pendingReferences.length > 0) {
+      return Response.json({ accepted: false, requiresReference: true, candidate, aiMode: body.candidate ? "provided" : cardAiMode, references: pendingReferences.map((program) => ({ programId: program.id, kind: program.action.kind, sourceText: program.sourceText })) }, { status: 202 });
+    }
+    const draftText = body.draftText ?? `이름: ${body.name}\n능력: ${body.abilityDescription}\n설명: ${body.description || "설명 없음"}`;
+    const result = finalizeCardCreation({ ...body, draftText, candidate });
     return Response.json({ ...result, aiMode: body.candidate ? "provided" : cardAiMode }, { status: result.accepted ? 200 : 422 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "카드 생성 요청을 처리하지 못했습니다.";
