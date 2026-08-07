@@ -181,6 +181,7 @@ function FieldCard({
           <strong>{role}</strong>
         </header>
         <div className="battle-card-body">
+          {character.card.imageUrl ? <img className="battle-card-image" src={character.card.imageUrl} alt="" /> : null}
           <span aria-hidden="true" className="battle-card-symbol">
             {role === "챔피언" ? "♛" : "⚔"}
           </span>
@@ -257,6 +258,7 @@ function OnlineFieldCard({
           <strong>{role}</strong>
         </header>
         <div className="battle-card-body">
+          {character.card.imageUrl ? <img className="battle-card-image" src={character.card.imageUrl} alt="" /> : null}
           <span aria-hidden="true" className="battle-card-symbol">
             ♛
           </span>

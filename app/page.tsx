@@ -28,6 +28,7 @@ type GeneratedCard = {
   type: "character" | "effect" | "joker";
   grade?: number | null;
   description: string;
+  imageUrl?: string;
   attack?: number;
   health?: number;
   effectiveMaxHealth?: number;
@@ -51,6 +52,7 @@ type DeckDraft = {
   name: string;
   sixStarType: HighGradeType | null;
   drafts: Record<string, string>;
+  images: Record<string, string>;
   completedSlotIds: string[];
   generatedCards: Record<string, GeneratedCard>;
   builtIn?: boolean;
@@ -76,6 +78,7 @@ function isDeckDraft(value: unknown): value is DeckDraft {
     Object.values(deck.drafts).every((description) =>
       typeof description === "string"
     ) &&
+    (deck.images === undefined || (typeof deck.images === "object" && deck.images !== null && !Array.isArray(deck.images) && Object.values(deck.images).every((image) => typeof image === "string"))) &&
     Array.isArray(deck.completedSlotIds) &&
     deck.completedSlotIds.every((slotId) => typeof slotId === "string") &&
     (deck.generatedCards === undefined || (typeof deck.generatedCards === "object" && deck.generatedCards !== null && !Array.isArray(deck.generatedCards))) &&
@@ -84,7 +87,7 @@ function isDeckDraft(value: unknown): value is DeckDraft {
 }
 
 function createDefaultDeck(): DeckDraft {
-  return { ...(createDefaultTestDeckDraft() as DeckDraft), generatedCards: {} };
+  return { ...(createDefaultTestDeckDraft() as DeckDraft), images: {}, generatedCards: {} };
 }
 
 function createDeck(number: number): DeckDraft {
@@ -93,6 +96,7 @@ function createDeck(number: number): DeckDraft {
     name: `덱 ${number}`,
     sixStarType: null,
     drafts: {},
+    images: {},
     completedSlotIds: [],
     generatedCards: {},
   };
@@ -120,7 +124,7 @@ function readStoredDeckState() {
     const userDecks = Array.isArray(storedState.decks)
       ? storedState.decks
           .filter(isDeckDraft)
-          .map((deck) => ({ ...deck, generatedCards: deck.generatedCards ?? {} }))
+          .map((deck) => ({ ...deck, images: deck.images ?? {}, generatedCards: deck.generatedCards ?? {} }))
           .filter((deck) => deck.id !== DEFAULT_TEST_DECK_ID)
       : [];
     const decks = [createDefaultDeck(), ...userDecks];
@@ -135,6 +139,23 @@ function readStoredDeckState() {
   } catch {
     return defaultState;
   }
+}
+
+async function optimizeCardImage(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("이미지 파일만 선택할 수 있습니다.");
+  const source = await createImageBitmap(file);
+  const maxSide = 900;
+  const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
+  source.close();
+  for (const quality of [0.78, 0.66, 0.54, 0.42]) {
+    const imageUrl = canvas.toDataURL("image/webp", quality);
+    if (imageUrl.length <= 450_000) return imageUrl;
+  }
+  throw new Error("이미지가 너무 큽니다. 더 작은 이미지를 선택해주세요.");
 }
 
 const screenContent = {
@@ -371,6 +392,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
     selectedSlot.id === "private-grade-5";
   const completedCount = activeDeck.completedSlotIds.length;
   const selectedDraft = drafts[selectedSlot.id] ?? "";
+  const selectedImage = activeDeck.images[selectedSlot.id] ?? "";
   const selectedGeneratedCard = activeDeck.generatedCards[selectedSlot.id];
   const selectedRequestedType: HighGradeType | undefined = isHighGradeSlot && sixStarType
     ? selectedSlot.id === "private-grade-6"
@@ -416,7 +438,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
         setGenerationError(result.error?.reasons ?? ["카드를 확정하지 못했습니다."]);
         return;
       }
-      const card = result.card as GeneratedCard;
+      const card = { ...(result.card as GeneratedCard), ...(selectedImage ? { imageUrl: selectedImage } : {}) };
       updateActiveDeck((deck) => ({
         ...deck,
         generatedCards: { ...deck.generatedCards, [selectedSlot.id]: card },
@@ -472,7 +494,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
         return;
       }
       const results = response.results ?? [];
-      const cards = Object.fromEntries(results.filter((result) => result.accepted && result.card).map((result) => [result.slot, result.card as GeneratedCard]));
+      const cards = Object.fromEntries(results.filter((result) => result.accepted && result.card).map((result) => [result.slot, { ...(result.card as GeneratedCard), ...(activeDeck.images[result.slot] ? { imageUrl: activeDeck.images[result.slot] } : {}) }]));
       updateActiveDeck((deck) => ({
         ...deck,
         generatedCards: { ...deck.generatedCards, ...cards },
@@ -637,6 +659,50 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
               />
             </label>
 
+            <div className="card-image-field">
+              <div>
+                <strong>카드 이미지</strong>
+                <small>선택 사항 · 자동 축소되어 이 브라우저에 저장됩니다.</small>
+              </div>
+              {selectedImage ? <img src={selectedImage} alt="첨부한 카드 이미지 미리보기" /> : <span className="card-image-placeholder">이미지 없음</span>}
+              <div className="card-image-actions">
+                <label className={activeDeck.builtIn ? "is-disabled" : ""}>
+                  이미지 선택
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={activeDeck.builtIn}
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      try {
+                        const imageUrl = await optimizeCardImage(file);
+                        updateActiveDeck((deck) => ({
+                          ...deck,
+                          images: { ...deck.images, [selectedSlot.id]: imageUrl },
+                          generatedCards: deck.generatedCards[selectedSlot.id]
+                            ? { ...deck.generatedCards, [selectedSlot.id]: { ...deck.generatedCards[selectedSlot.id], imageUrl } }
+                            : deck.generatedCards,
+                        }));
+                        setGenerationError([]);
+                      } catch (error) {
+                        setGenerationError([error instanceof Error ? error.message : "이미지를 처리하지 못했습니다."]);
+                      }
+                    }}
+                  />
+                </label>
+                {selectedImage ? <button type="button" disabled={activeDeck.builtIn} onClick={() => updateActiveDeck((deck) => {
+                  const images = { ...deck.images };
+                  delete images[selectedSlot.id];
+                  const generatedCards = deck.generatedCards[selectedSlot.id]
+                    ? { ...deck.generatedCards, [selectedSlot.id]: { ...deck.generatedCards[selectedSlot.id], imageUrl: undefined } }
+                    : deck.generatedCards;
+                  return { ...deck, images, generatedCards };
+                })}>삭제</button> : null}
+              </div>
+            </div>
+
             {selectedGeneratedCard ? (
               <section className="creation-result" aria-label={`${selectedGeneratedCard.name} 생성 결과`}>
                 <header>
@@ -646,6 +712,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
                   </div>
                   <b>{selectedGeneratedCard.grade ? `${selectedGeneratedCard.grade}성` : "조커"}</b>
                 </header>
+                {selectedGeneratedCard.imageUrl ? <img className="creation-result-image" src={selectedGeneratedCard.imageUrl} alt="" /> : null}
                 <p>{selectedGeneratedCard.description}</p>
                 <dl>
                   {selectedGeneratedCard.type === "character" ? (

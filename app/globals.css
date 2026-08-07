@@ -2110,6 +2110,32 @@ textarea:focus-visible {
   border-color: var(--ink);
 }
 
+.card-image-field {
+  display: grid;
+  padding: 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  grid-template-columns: minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-image-field > div:first-child { display: grid; gap: 4px; }
+.card-image-field small { color: var(--muted); font-size: 0.75rem; }
+.card-image-field > img,
+.card-image-placeholder { width: 112px; height: 112px; border: 3px solid var(--ink); object-fit: cover; }
+.card-image-placeholder { display: grid; background: var(--white); color: var(--muted); font-size: 0.72rem; font-weight: 800; place-items: center; }
+.card-image-actions { display: flex; grid-column: 1 / -1; gap: 8px; }
+.card-image-actions label,
+.card-image-actions button { min-height: 40px; padding: 0 14px; border: 3px solid var(--ink); background: var(--white); cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 900; }
+.card-image-actions label { display: grid; place-items: center; }
+.card-image-actions input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.card-image-actions .is-disabled { opacity: 0.5; cursor: not-allowed; }
+.creation-result-image { display: block; width: 100%; max-height: 280px; border-bottom: 3px solid var(--ink); object-fit: cover; }
+
+.battle-card-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.32; }
+.battle-card-body > :not(.battle-card-image) { position: relative; z-index: 1; }
+
 .creation-result {
   display: grid;
   margin-top: 18px;

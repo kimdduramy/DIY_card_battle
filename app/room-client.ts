@@ -25,6 +25,7 @@ export type RoomGameCard = {
   type: "character" | "effect" | "joker";
   grade: number | null;
   description: string;
+  imageUrl?: string;
   attack?: number;
   effectiveMaxHealth?: number;
   currentHealth?: number;
