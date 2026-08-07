@@ -228,4 +228,4 @@ npm run build
 ## 2026-08-08 Gemini 요청 횟수 표시
 - 실제 Gemini HTTP 요청마다 서버 실행 기준 `total`, `succeeded`, `failed`, `rateLimited`를 메모리에 집계하고 카드 제작 화면에 표시한다.
 - 모델 폴백은 별도의 HTTP 요청이므로 각각 1회로 집계한다. Render 재시작 시 메모리 집계는 0으로 초기화되며 과거 호출은 Gemini API에서 역조회하지 않는다.
-- 실제 Gemini 검증 1회에서 `cardTemplate` 단순화 스키마가 정상 승인됐고 집계는 `총 1 / 성공 1 / 실패 0 / 429 0`이었다. 전체 실험 누적 호출은 6회다.
+- 수정 전 배포 앱의 `Request contains an invalid argument` 스크린샷을 실패 호출 1회로 수동 기록했다. 이후 실제 Gemini 검증 1회에서 `cardTemplate` 단순화 스키마가 정상 승인됐고 새 카운터 집계는 `총 1 / 성공 1 / 실패 0 / 429 0`이었다. 현재 확인된 전체 실험 누적 호출은 7회다.
