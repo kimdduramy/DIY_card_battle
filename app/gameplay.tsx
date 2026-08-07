@@ -296,6 +296,12 @@ function getOnlineCardType(card: RoomGameCard) {
   return `${card.grade}성 ${card.type === "character" ? "캐릭터" : "효과"}`;
 }
 
+function getOnlineCardAbilityText(card: RoomGameCard) {
+  const abilities = card.runtimeAbilities ?? [];
+  const lines = abilities.map((ability) => ability.sourceText?.trim()).filter(Boolean);
+  return lines.length > 0 ? lines.join("\n") : "능력 없음";
+}
+
 type InspectedOnlineCard = {
   card: RoomGameCard;
   label: string;
@@ -329,6 +335,7 @@ function OnlineGameplayScreen({
   const [connectionError, setConnectionError] = useState("");
   const [logOpen, setLogOpen] = useState(false);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [selectedCardPopout, setSelectedCardPopout] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const [inspectedCard, setInspectedCard] = useState<InspectedOnlineCard | null>(null);
@@ -460,6 +467,9 @@ function OnlineGameplayScreen({
   const selectedCard = game?.yourHand.find(
     (card) => card.instanceId === selectedCardId,
   );
+  useEffect(() => {
+    if (!selectedCard) setSelectedCardPopout(null);
+  }, [selectedCard]);
   const visibleRecentNotices = recentNotices.filter(
     (notice) => clock - notice.seenAt < 10_000,
   );
@@ -984,12 +994,12 @@ function OnlineGameplayScreen({
               return (
                 <button
                   className={`battle-hand-card ${
-                    selectedCardId === card.instanceId ? "is-selected" : ""
+                    selectedCardId === card.instanceId ? "is-selected is-popout-source" : ""
                   } ${canSelect ? "" : "is-inspect-only"}`}
                   key={card.instanceId}
                   type="button"
                   aria-disabled={!canSelect}
-                  onClick={() => {
+                  onClick={(event) => {
                     setInspectedCard({
                       card,
                       label: "내 손패",
@@ -997,6 +1007,8 @@ function OnlineGameplayScreen({
                       maxHealth: card.effectiveMaxHealth,
                     });
                     if (canSelect) {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setSelectedCardPopout({ left: rect.left, top: Math.max(4, rect.top - Math.min(34, rect.height * 0.35)), width: rect.width, height: rect.height });
                       setSelectedCardId(card.instanceId);
                     }
                   }}
@@ -1016,6 +1028,12 @@ function OnlineGameplayScreen({
             })}
           </div>
         </section>
+
+        {selectedCard && selectedCardPopout ? <article className="battle-hand-card battle-hand-card-popout" aria-hidden="true" style={selectedCardPopout}>
+          <span>{getOnlineCardType(selectedCard)}</span>
+          <strong>{selectedCard.name}</strong>
+          <b>{selectedCard.type === "character" ? `공 ${selectedCard.attack} · 체 ${selectedCard.currentHealth ?? selectedCard.effectiveMaxHealth}${selectedCard.currentHealth !== undefined ? `/${selectedCard.effectiveMaxHealth}` : ""}` : selectedCard.type === "effect" ? `지속 ${selectedCard.fixedTurns}턴` : "조커 · 즉시"}</b>
+        </article> : null}
 
         <aside className="battle-controls" aria-label="온라인 게임 상태">
           <span>현재 단계</span>
@@ -1336,13 +1354,20 @@ function OnlineGameplayScreen({
               </article>
               <div className="battle-card-detail-text">
                 <header>
-                  <span>카드 능력</span>
+                  <span>카드 상세</span>
                   <button type="button" onClick={() => setInspectedCard(null)}>
                     닫기
                   </button>
                 </header>
                 <h2>{inspectedCard.card.name}</h2>
-                <p>{inspectedCard.card.description}</p>
+                <section className="battle-card-detail-section">
+                  <strong>카드 설명</strong>
+                  <p>{inspectedCard.card.description || "설명 없음"}</p>
+                </section>
+                <section className="battle-card-detail-section is-ability">
+                  <strong>능력</strong>
+                  <p>{getOnlineCardAbilityText(inspectedCard.card)}</p>
+                </section>
                 <dl>
                   {inspectedCard.card.type === "character" ? (
                     <>

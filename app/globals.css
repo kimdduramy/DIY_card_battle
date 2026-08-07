@@ -1205,6 +1205,26 @@ textarea:focus-visible {
   color: var(--white);
 }
 
+.battle-hand-card.is-popout-source {
+  visibility: hidden;
+}
+
+.battle-hand-card-popout {
+  position: fixed;
+  z-index: 60;
+  min-width: 0;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--white);
+  pointer-events: none;
+  transform: scale(1.08);
+  transform-origin: center bottom;
+}
+
+.battle-hand-card-popout > span {
+  color: var(--white);
+}
+
 .battle-hand-card.is-selected > span,
 .battle-hand-card.is-selected > small {
   color: var(--white);
@@ -1691,6 +1711,28 @@ textarea:focus-visible {
   font-size: 0.9rem;
   font-weight: 800;
   line-height: 1.65;
+}
+
+.battle-card-detail-section {
+  display: grid;
+  padding: 11px 0;
+  border-top: 3px solid var(--ink);
+  gap: 6px;
+}
+
+.battle-card-detail-section > strong {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.battle-card-detail-section > p {
+  white-space: pre-line;
+}
+
+.battle-card-detail-section.is-ability {
+  padding: 12px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
 }
 
 .battle-card-detail-text dl {
@@ -2211,6 +2253,40 @@ textarea:focus-visible {
   padding: 0 12px 12px;
   color: var(--muted);
   font-weight: 800;
+}
+
+.library-card-stats {
+  background: var(--white);
+}
+
+.library-card-stats dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.library-card-stats dd {
+  font-size: 1.05rem;
+}
+
+.library-card-ability {
+  display: grid;
+  padding: 12px;
+  border-top: 3px solid var(--ink);
+  background: var(--paper);
+  gap: 6px;
+}
+
+.library-card-ability > strong {
+  font-size: 0.75rem;
+}
+
+.library-card-ability > p {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.55;
 }
 
 .library-card-actions {
@@ -3748,7 +3824,7 @@ textarea:focus-visible {
   bottom: 8px;
   left: 226px;
   display: grid;
-  height: 126px;
+  height: 132px;
   min-height: 0;
   border: 4px solid var(--ink);
   overflow: visible;
@@ -3793,7 +3869,7 @@ textarea:focus-visible {
 .battle-hand > div {
   display: flex;
   min-width: 0;
-  padding: 14px 8px 6px;
+  padding: 36px 8px 6px;
   overflow-x: auto;
   overflow-y: visible;
   align-items: flex-end;
@@ -3806,7 +3882,7 @@ textarea:focus-visible {
   display: grid;
   width: 112px;
   min-width: 112px;
-  height: 96px;
+  height: 88px;
   min-height: 0;
   padding: 6px;
   border: 3px solid var(--ink);
@@ -3844,7 +3920,7 @@ textarea:focus-visible {
   z-index: 8;
   background: var(--ink);
   color: var(--white);
-  transform: translateY(-34px) scale(1.24);
+  transform: translateY(-22px) scale(1.12);
 }
 
 .battle-hand-card.is-selected > span,
@@ -5139,7 +5215,7 @@ textarea:focus-visible {
   .battle-hand {
     right: 112px;
     left: 140px;
-    height: 84px;
+    height: 90px;
     grid-template-columns: 46px minmax(0, 1fr);
   }
 
@@ -5152,14 +5228,14 @@ textarea:focus-visible {
   }
 
   .battle-hand > div {
-    padding: 7px 4px 3px;
+    padding: 16px 4px 3px;
     gap: 5px;
   }
 
   .battle-hand-card {
     width: 82px;
     min-width: 82px;
-    height: 70px;
+    height: 68px;
     padding: 4px;
     gap: 1px;
   }
@@ -5184,7 +5260,7 @@ textarea:focus-visible {
   }
 
   .battle-hand-card.is-selected {
-    transform: translateY(-12px) scale(1.08);
+    transform: translateY(-8px) scale(1.04);
   }
 
   .battle-controls {
@@ -5216,6 +5292,6 @@ textarea:focus-visible {
   }
 
   .battle-reaction-window {
-    bottom: 92px;
+    bottom: 98px;
   }
 }
