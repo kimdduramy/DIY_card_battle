@@ -35,9 +35,38 @@ test("판정 데이터가 없는 특정 조건과 반응 시점 밖의 상대 �
   const misplacedOpponentAction = validateAbilityProgram(makeProgram({ condition: "opponentAction", trigger: "turn-start" }));
 
   assert.equal(unsupportedSpecific.valid, false);
-  assert.match(unsupportedSpecific.reasons.join(" "), /관리자 검토/);
+  assert.match(unsupportedSpecific.reasons.join(" "), /encounter\.cardName/);
   assert.equal(misplacedOpponentAction.valid, false);
   assert.match(misplacedOpponentAction.reasons.join(" "), /reaction/);
+});
+
+test("일반 행동의 encounter 카드가 필드에 있을 때만 특정 조건 능력을 실행한다", () => {
+  const encounterDamage = makeProgram({
+    id: "encounter-damage",
+    condition: "specific",
+    action: { kind: "damage-character", target: "champion", amount: 3, encounter: { cardName: "붉은 기사" } },
+  });
+  const baseState = {
+    players: [{ id: "p1", name: "플레이어 1", life: 40 }],
+    champion: { card: { instanceId: "champion", name: "푸른 기사", type: "character" }, ownerId: "p2", maxHealth: 5, currentHealth: 5 },
+    challenger: null,
+    publicDeck: [],
+    privateDecks: { p1: [] },
+    discardPile: [],
+    logs: [],
+  };
+
+  assert.equal(validateAbilityProgram(encounterDamage).valid, true);
+  const absent = executeAbilityPrograms({ state: baseState, programs: [encounterDamage], trigger: "reaction", ownerId: "p1" });
+  const present = executeAbilityPrograms({
+    state: { ...baseState, challenger: { card: { instanceId: "challenger", name: "붉은 기사", type: "character" }, ownerId: "p3", maxHealth: 5, currentHealth: 5 } },
+    programs: [encounterDamage],
+    trigger: "reaction",
+    ownerId: "p1",
+  });
+
+  assert.equal(absent.champion.currentHealth, 5);
+  assert.equal(present.champion.currentHealth, 2);
 });
 
 test("자유 문장 분류 결과를 버전이 있는 실행 데이터로 확정한다", () => {

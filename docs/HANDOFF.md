@@ -175,6 +175,8 @@ AI 생성 전에도 대기실·준비·시작을 검증하도록 수정 불가 �
 
 58. **Render 실배포 완료(2026-08-07):** GitHub `main` 커밋 `df5c560`을 Blueprint로 동기화해 `https://diy-card-game.onrender.com`에 배포했다. 메인 화면 200, `/api/health` 200 및 `persistence:memory`, `/api/cards` 200 및 `aiMode:live`를 확인했다. 실제 배포 서버에서 3인 임시 방을 생성·조회해 6자리 코드·정원·참가자 상태를 확인한 뒤 방장 퇴장으로 즉시 삭제했다. Gemini 실호출 0회, 누적 5회.
 
+59. **일반 행동 encounter 조건 개방(2026-08-07):** 진화 외 확정 행동에도 `condition:specific`과 `action.encounter.cardName`을 허용한다. 발동 순간 챔피언·도전자 필드 중 정확히 같은 이름의 카드가 있을 때만 행동을 실행하며 없으면 로그를 남기고 건너뛴다. Gemini 출력 스키마와 프롬프트에도 encounter를 추가했고, 조건계수는 기존 특정 조건 ×0.7을 사용한다. encounter가 없는 specific 또는 specific이 아닌데 encounter를 넣은 결과는 반려한다. Gemini 실호출 0회, 누적 5회. 전체 `npm test` 145개와 `npm run lint`, `npm run build`가 통과했다.
+
 ## 9. 다음 작업 순서
 
 1. 캐릭터 발동과 상태이상·필드 조작·카드 조작·무효화를 작은 묶음으로 구현하고 각 묶음의 온라인 발동·레이어/LIFO 테스트 추가
