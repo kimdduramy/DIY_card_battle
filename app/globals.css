@@ -2246,8 +2246,251 @@ textarea:focus-visible {
   gap: 16px;
 }
 
+.help-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  padding: clamp(10px, 3vw, 34px);
+  background: rgb(23 24 19 / 72%);
+  place-items: center;
+}
+
+.help-panel {
+  display: grid;
+  width: min(1100px, 100%);
+  height: min(820px, 100%);
+  border: 5px solid var(--ink);
+  overflow: hidden;
+  background: var(--paper);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.help-panel > header {
+  display: flex;
+  min-height: 72px;
+  padding: 10px 16px;
+  border-bottom: 4px solid var(--ink);
+  background: var(--white);
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.help-panel > header span {
+  color: var(--accent);
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.help-panel > header h2 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 4vw, 2.1rem);
+}
+
+.help-panel > header button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.help-layout {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+
+.help-layout > nav {
+  display: flex;
+  padding: 16px;
+  border-right: 4px solid var(--ink);
+  overflow-y: auto;
+  background: var(--white);
+  flex-direction: column;
+  gap: 3px;
+}
+
+.help-layout > nav > strong {
+  padding: 0 8px 10px;
+  border-bottom: 3px solid var(--ink);
+  font-family: var(--font-display);
+}
+
+.help-layout > nav a {
+  padding: 9px 8px;
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.help-layout > nav a:hover {
+  background: var(--accent);
+  color: var(--white);
+}
+
+.help-content {
+  min-height: 0;
+  padding: clamp(16px, 3vw, 34px);
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+.help-content > section {
+  padding: 22px 0;
+  border-bottom: 3px solid var(--ink);
+  scroll-margin-top: 16px;
+}
+
+.help-content > section > span {
+  color: var(--accent);
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.help-content h3 {
+  margin: 5px 0 12px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.help-content p,
+.help-content li {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.help-content p {
+  margin: 8px 0;
+}
+
+.help-content ul {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.help-content .help-quick {
+  padding: 16px;
+  border: 4px solid var(--ink);
+  background: var(--accent);
+  color: var(--white);
+}
+
+.help-quick p {
+  margin-bottom: 0;
+}
+
 .deck-builder {
   max-width: 980px;
+}
+
+.deck-management {
+  display: grid;
+  max-width: 980px;
+  margin-bottom: 16px;
+  border: 4px solid var(--ink);
+  background: var(--white);
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 0.45fr);
+}
+
+.deck-management .deck-tabs {
+  min-height: 68px;
+  border-bottom: 3px solid var(--ink);
+  grid-column: 1 / -1;
+}
+
+.deck-name-editor,
+.new-deck-form {
+  display: flex;
+  min-width: 0;
+  padding: 12px;
+  align-items: end;
+  gap: 8px;
+}
+
+.deck-name-editor {
+  border-right: 3px solid var(--ink);
+}
+
+.deck-name-editor label,
+.new-deck-form label {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 6px;
+}
+
+.deck-name-editor span,
+.new-deck-form span {
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.deck-name-editor input,
+.new-deck-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  font-weight: 800;
+}
+
+.new-deck-form button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  background: var(--accent);
+  color: var(--white);
+  cursor: pointer;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.deck-builder-heading {
+  display: flex;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 3px solid var(--ink);
+  align-items: end;
+  justify-content: space-between;
+}
+
+.deck-builder-heading span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.deck-builder-heading h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+}
+
+.deck-builder-heading > strong {
+  font-family: var(--font-data);
+  font-size: 1.5rem;
+}
+
+.deck-message {
+  max-width: 980px;
+  margin: -6px 0 16px;
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+
+.deck-message p {
+  margin: 0;
+  font-weight: 800;
 }
 
 .battle-card-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.32; }
@@ -2822,6 +3065,57 @@ textarea:focus-visible {
 }
 
 @media (max-width: 620px) {
+  .help-backdrop {
+    padding: 0;
+  }
+
+  .help-panel {
+    width: 100%;
+    height: 100%;
+    border-width: 0;
+  }
+
+  .help-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .help-layout > nav {
+    padding: 7px;
+    border-right: 0;
+    border-bottom: 3px solid var(--ink);
+    overflow-x: auto;
+    flex-direction: row;
+  }
+
+  .help-layout > nav > strong {
+    display: none;
+  }
+
+  .help-layout > nav a {
+    min-width: max-content;
+    padding: 7px 9px;
+    border: 2px solid var(--ink);
+  }
+
+  .help-content {
+    padding: 12px 16px 32px;
+  }
+
+  .deck-management {
+    grid-template-columns: 1fr;
+  }
+
+  .deck-name-editor {
+    border-right: 0;
+    border-bottom: 3px solid var(--ink);
+  }
+
+  .new-deck-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .creation-topbar {
     flex-wrap: wrap;
     gap: 8px;
@@ -4743,5 +5037,185 @@ textarea:focus-visible {
 
   .battle-card-detail {
     max-height: calc(100svh - 8px);
+  }
+
+  /* 휴대전화 가로 화면에서는 장식보다 실제 플레이 정보를 우선한다. */
+  .battle-player-rail {
+    width: 132px;
+  }
+
+  .battle-player {
+    min-height: 38px;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+
+  .battle-player > div strong {
+    font-size: 0.75rem;
+  }
+
+  .battle-player > b {
+    display: block;
+    padding: 0 5px;
+    font-size: 0.82rem;
+  }
+
+  .battle-effect-row {
+    left: calc(50% + 8px);
+  }
+
+  .battle-zone-card {
+    width: 62px;
+    height: 70px;
+    padding: 4px;
+  }
+
+  .battle-zone-card strong {
+    overflow: hidden;
+    font-size: 0.75rem;
+    line-height: 1.15;
+  }
+
+  .battle-zone-card small {
+    display: block;
+    font-size: 0.75rem;
+  }
+
+  .battle-pile-area {
+    top: 46px;
+  }
+
+  .battle-pile-card {
+    width: 48px;
+    height: 64px;
+    padding: 3px;
+  }
+
+  .battle-pile-card span {
+    font-size: 0.75rem;
+    line-height: 1.1;
+  }
+
+  .battle-pile-card strong {
+    font-size: 1rem;
+  }
+
+  .battle-duel {
+    inset: 72px 112px 92px 140px;
+  }
+
+  .battle-card {
+    width: 86px;
+    height: 118px;
+  }
+
+  .battle-duel-slot {
+    width: 94px;
+    height: 126px;
+  }
+
+  .battle-card-body {
+    padding: 4px 5px 14px;
+    gap: 3px;
+  }
+
+  .battle-card-body h3 {
+    font-size: 0.78rem;
+    line-height: 1.15;
+  }
+
+  .battle-card-body p {
+    display: none;
+  }
+
+  .battle-card-stat {
+    width: 38px;
+    height: 38px;
+  }
+
+  .battle-card-stat b {
+    font-size: 1.15rem;
+  }
+
+  .battle-hand {
+    right: 112px;
+    left: 140px;
+    height: 84px;
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+
+  .battle-hand h2 {
+    font-size: 0.78rem;
+  }
+
+  .battle-hand > header > strong {
+    font-size: 0.75rem;
+  }
+
+  .battle-hand > div {
+    padding: 7px 4px 3px;
+    gap: 5px;
+  }
+
+  .battle-hand-card {
+    width: 82px;
+    min-width: 82px;
+    height: 70px;
+    padding: 4px;
+    gap: 1px;
+  }
+
+  .battle-hand-card > span,
+  .battle-hand-card > b {
+    display: block;
+    overflow: hidden;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .battle-hand-card > small {
+    display: none;
+  }
+
+  .battle-hand-card > strong {
+    font-size: 0.75rem;
+    line-height: 1.15;
+  }
+
+  .battle-hand-card.is-selected {
+    transform: translateY(-12px) scale(1.08);
+  }
+
+  .battle-controls {
+    width: 104px;
+    padding: 5px;
+    gap: 4px;
+  }
+
+  .battle-controls > span,
+  .battle-controls > small {
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .battle-controls > strong {
+    overflow: visible;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .battle-primary-action,
+  .battle-reset-action {
+    min-height: 32px;
+    padding: 3px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+  }
+
+  .battle-reaction-window {
+    bottom: 92px;
   }
 }

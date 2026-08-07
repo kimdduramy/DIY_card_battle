@@ -8,6 +8,7 @@ import {
 } from "../lib/game/default-deck.mjs";
 import GameplayScreen from "./gameplay";
 import CardWorkshop from "./card-workshop";
+import PlayerHelp from "./player-help";
 import { finalizeDeckDrafts, generateCardFromDraft, getCardAiStatus, type GeminiUsage } from "./card-client";
 import {
   createOnlineRoom,
@@ -1403,6 +1404,7 @@ function RoomScreen({
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("home");
+  const [helpOpen, setHelpOpen] = useState(false);
   const [activeRoom, setActiveRoom] = useState<{
     screen: "host" | "join";
     session: RoomSession;
@@ -1412,12 +1414,16 @@ export default function Home() {
   >(null);
 
   useEffect(() => {
-    if (screen === "home") {
+    if (screen === "home" && !helpOpen) {
       return;
     }
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (helpOpen) {
+          setHelpOpen(false);
+          return;
+        }
         if (["create", "library", "deck"].includes(screen) && creatorReturnScreen) {
           setScreen(creatorReturnScreen);
           setCreatorReturnScreen(null);
@@ -1432,7 +1438,7 @@ export default function Home() {
 
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [activeRoom, creatorReturnScreen, screen]);
+  }, [activeRoom, creatorReturnScreen, helpOpen, screen]);
 
   const leaveActiveGame = async () => {
     if (activeRoom) {
@@ -1473,7 +1479,7 @@ export default function Home() {
     );
   }
 
-  const menuLocked = screen !== "home";
+  const menuLocked = screen !== "home" || helpOpen;
 
   return (
     <main className="game-shell">
@@ -1483,6 +1489,7 @@ export default function Home() {
           <nav className="home-card-tools" aria-label="카드 관리 메뉴">
             <button type="button" disabled={menuLocked} onClick={() => setScreen("create")}>카드 만들기</button>
             <button type="button" disabled={menuLocked} onClick={() => setScreen("library")}>보관함</button>
+            <button type="button" disabled={menuLocked} onClick={() => setHelpOpen(true)}>도움말</button>
           </nav>
         </header>
 
@@ -1538,6 +1545,8 @@ export default function Home() {
           </button>
         </nav>
       </section>
+
+      {helpOpen ? <PlayerHelp onClose={() => setHelpOpen(false)} /> : null}
 
       {(screen === "host" || screen === "join") && (
         <RoomScreen

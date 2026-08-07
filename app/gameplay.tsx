@@ -1006,10 +1006,10 @@ function OnlineGameplayScreen({
                   <small>{card.description}</small>
                   <b>
                     {card.type === "character"
-                      ? `공격 ${card.attack} · 체력 ${card.currentHealth ?? card.effectiveMaxHealth}${card.currentHealth !== undefined ? `/${card.effectiveMaxHealth}` : ""}`
+                      ? `공 ${card.attack} · 체 ${card.currentHealth ?? card.effectiveMaxHealth}${card.currentHealth !== undefined ? `/${card.effectiveMaxHealth}` : ""}`
                       : card.type === "effect"
-                        ? `고정턴 ${card.fixedTurns}`
-                        : "즉시 사용"}
+                        ? `지속 ${card.fixedTurns}턴`
+                        : "조커 · 즉시"}
                   </b>
                 </button>
               );

@@ -22,6 +22,7 @@ DIY_card_game/
 ├─ app/                         # 현재 프론트엔드
 │  ├─ page.tsx                  # 시작·카드 제작·방 만들기·방 입장 화면 이동
 │  ├─ gameplay.tsx              # 온라인 게임 필드와 가짜 데이터 1인 전투 검증 화면
+│  ├─ player-help.tsx           # 메인 화면에서 여는 플레이어 규칙 도움말
 │  ├─ room-client.ts            # 방·게임 API 요청과 폴링용 데이터 형식
 │  ├─ card-client.ts            # 구조화 카드 후보 확정 API 요청·응답 형식
 │  ├─ globals.css               # 전체 화면 디자인과 반응형 스타일
@@ -33,6 +34,7 @@ DIY_card_game/
 │
 ├─ docs/
 │  ├─ HANDOFF.md                 # 기존 구현 현황·제한·다음 작업 인수인계
+│  ├─ 플레이어용_게임_규칙.md    # 전문 용어를 줄인 실제 참가자용 게임 규칙서
 │  └─ reference/                # 규칙 등 참고용 원문 보관
 │     ├─ 카드게임_규칙_초안_목차포함.md
 │     ├─ DESIGN_PRINCIPLES.md    # 프론트엔드 디자인 참고 원칙

@@ -42,6 +42,7 @@ export default function CardWorkshop({ mode, onNavigate, onBack }: { mode: "crea
   const [library, setLibrary] = useState<LibraryCard[]>([]);
   const [decks, setDecks] = useState<StoredDeck[]>([]);
   const [activeDeckId, setActiveDeckId] = useState<string | null>(null);
+  const [newDeckName, setNewDeckName] = useState("");
   const [kindId, setKindId] = useState("character-3");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -146,6 +147,22 @@ export default function CardWorkshop({ mode, onNavigate, onBack }: { mode: "crea
     setDecks((current) => current.map((deck) => deck.id === activeDeck.id ? { ...deck, placements, generatedCards, completedSlotIds: Object.keys(generatedCards), sixStarType: generatedCards["private-grade-6"]?.type ?? null } : deck));
   };
 
+  const addDeck = () => {
+    const deckName = newDeckName.trim();
+    if (!deckName) { setMessage(["새 덱 이름을 입력해주세요."]); return; }
+    const id = `deck-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const deck: StoredDeck = { id, name: deckName, placements: {}, generatedCards: {}, completedSlotIds: [], drafts: {}, descriptions: {}, images: {}, sixStarType: null };
+    setDecks((current) => [...current, deck]);
+    setActiveDeckId(id);
+    setNewDeckName("");
+    setMessage([`${deckName} 덱을 만들었습니다.`]);
+  };
+
+  const renameActiveDeck = (deckName: string) => {
+    if (!activeDeck) return;
+    setDecks((current) => current.map((deck) => deck.id === activeDeck.id ? { ...deck, name: deckName } : deck));
+  };
+
   const deckValidation = activeDeck ? validateLibraryDeck({ library, placements: activeDeck.placements ?? {} }) : { valid: false, reasons: ["덱이 없습니다."], cards: [] };
 
   const pageCopy = mode === "create"
@@ -169,7 +186,7 @@ export default function CardWorkshop({ mode, onNavigate, onBack }: { mode: "crea
         </section>
       </div> : null}
       {mode === "library" ? <section className="library-page"><header><h2>내 카드</h2><p>{library.length}장</p></header>{library.length === 0 ? <div className="empty-workshop"><strong>아직 만든 카드가 없습니다.</strong><button type="button" onClick={() => onNavigate("create")}>첫 카드 만들기</button></div> : <div className="library-card-grid">{library.map((card) => <article className="creation-result" key={card.id}>{card.imageUrl ? <img className="creation-result-image" src={card.imageUrl} alt="" /> : null}<header><h3>{card.name}</h3><b>{card.grade ? `${card.grade}성` : "조커"}</b></header><p>{card.description}</p><small>{card.status === "target-pending" ? "대상 미지정" : "확정"}</small><div className="library-card-actions">{card.type === "character" && card.status === "confirmed" ? <button type="button" disabled={(card.statRevisionCount ?? 0) >= 1} onClick={() => reviseStats(card)}>{(card.statRevisionCount ?? 0) >= 1 ? "스탯 수정 완료" : "스탯 1회 수정"}</button> : null}{card.status === "target-pending" && card.pendingCandidate && card.pendingReferences ? <button type="button" onClick={() => { setPending({ id: card.id, candidate: card.pendingCandidate!, input: card.input, references: card.pendingReferences!, index: 0 }); setSelectedTargetId(""); setLibrary((current) => current.filter((entry) => entry.id !== card.id)); onNavigate("create"); }}>대상 지정</button> : null}<button type="button" onClick={() => { const refs = findCardsReferencing(library, card.id); if (refs.length && !confirm(`이 카드를 참조하는 카드가 ${refs.length}장 있습니다. 삭제해도 스냅샷 능력은 유지됩니다. 삭제할까요?`)) return; setLibrary((current) => current.filter((entry) => entry.id !== card.id)); }}>삭제</button></div></article>)}</div>}</section> : null}
-      {mode === "deck" ? <section className="creation-editor deck-builder"><h2>7개 슬롯</h2>{activeDeck && Object.keys(CARD_CREATION_SLOTS).map((slotId) => { const used = new Set(Object.entries(activeDeck.placements ?? {}).filter(([id]) => id !== slotId).map(([, id]) => id)); const placementCards = Object.fromEntries(Object.entries(activeDeck.placements ?? {}).map(([id, value]) => [id, library.find((card) => card.id === value)])); const candidates = library.filter((card) => card.status === "confirmed" && !used.has(card.id) && cardMatchesSlot(card, slotId, placementCards)); return <label className="room-field" key={slotId}><span>{SLOT_LABELS[slotId]}</span><select value={activeDeck.placements?.[slotId] ?? ""} onChange={(event) => updatePlacement(slotId, event.target.value)}><option value="">카드 선택</option>{candidates.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}</select></label>; })}<section className={deckValidation.valid ? "creation-result" : "creation-rejection"}><strong>{deckValidation.valid ? "덱 확정 완료 · AI 호출 0회" : "덱을 확정할 수 없습니다."}</strong>{!deckValidation.valid && deckValidation.reasons.map((reason) => <p key={reason}>{reason}</p>)}</section></section> : null}
+      {mode === "deck" ? <><section className="deck-management" aria-label="덱 관리"><div className="deck-tabs" role="tablist" aria-label="내 덱 선택">{userDecks.map((deck) => <button type="button" role="tab" aria-selected={deck.id === activeDeck?.id} className={deck.id === activeDeck?.id ? "is-active" : ""} key={deck.id} onClick={() => setActiveDeckId(deck.id)}><strong>{deck.name || "이름 없는 덱"}</strong><small>{Object.keys(deck.placements ?? {}).length}/7</small></button>)}</div><div className="deck-name-editor"><label><span>선택한 덱 이름</span><input value={activeDeck?.name ?? ""} onChange={(event) => renameActiveDeck(event.target.value)} onBlur={(event) => { if (!event.target.value.trim()) renameActiveDeck("이름 없는 덱"); }} /></label></div><div className="new-deck-form"><label><span>새 덱 이름</span><input value={newDeckName} onChange={(event) => setNewDeckName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") addDeck(); }} placeholder="예: 도영의 공격 덱" /></label><button type="button" onClick={addDeck}>새 덱 추가</button></div></section>{message.length > 0 ? <section className="deck-message" role="status">{message.map((text) => <p key={text}>{text}</p>)}</section> : null}<section className="creation-editor deck-builder"><header className="deck-builder-heading"><div><span>현재 선택</span><h2>{activeDeck?.name || "이름 없는 덱"}</h2></div><strong>{Object.keys(activeDeck?.placements ?? {}).length}/7</strong></header>{activeDeck && Object.keys(CARD_CREATION_SLOTS).map((slotId) => { const used = new Set(Object.entries(activeDeck.placements ?? {}).filter(([id]) => id !== slotId).map(([, id]) => id)); const placementCards = Object.fromEntries(Object.entries(activeDeck.placements ?? {}).map(([id, value]) => [id, library.find((card) => card.id === value)])); const candidates = library.filter((card) => card.status === "confirmed" && !used.has(card.id) && cardMatchesSlot(card, slotId, placementCards)); return <label className="room-field" key={slotId}><span>{SLOT_LABELS[slotId]}</span><select value={activeDeck.placements?.[slotId] ?? ""} onChange={(event) => updatePlacement(slotId, event.target.value)}><option value="">카드 선택</option>{candidates.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}</select></label>; })}<section className={deckValidation.valid ? "creation-result" : "creation-rejection"}><strong>{deckValidation.valid ? "덱 확정 완료 · AI 호출 0회" : "덱을 확정할 수 없습니다."}</strong>{!deckValidation.valid && deckValidation.reasons.map((reason) => <p key={reason}>{reason}</p>)}</section></section></> : null}
     </section>
   </main>;
 }
