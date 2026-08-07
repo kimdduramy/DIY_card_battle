@@ -224,3 +224,8 @@ npm run build
 - Gemini `actionSchema`에 진화·강제 삽입용 `cardTemplate` 구조를 명시했다.
 - Gemini의 깊은 구조화 출력 스키마가 `INVALID_ARGUMENT`로 거부되지 않도록 `cardTemplate`는 응답 스키마에서 자유 객체로 선언하고, 상세 필수값은 프롬프트와 `validateInsertedCardTemplate`·`validateEvolutionCardTemplate` 코드 검증으로 강제한다.
 - 캐릭터 대상 행동 `damage-character`, `disable-attack`, `destroy-character`는 `opponent`를 허용한다. 능력 원천이 챔피언이면 도전자, 도전자이면 챔피언으로 결정하며 원천이 필드에 없으면 불발한다.
+
+## 2026-08-08 Gemini 요청 횟수 표시
+- 실제 Gemini HTTP 요청마다 서버 실행 기준 `total`, `succeeded`, `failed`, `rateLimited`를 메모리에 집계하고 카드 제작 화면에 표시한다.
+- 모델 폴백은 별도의 HTTP 요청이므로 각각 1회로 집계한다. Render 재시작 시 메모리 집계는 0으로 초기화되며 과거 호출은 Gemini API에서 역조회하지 않는다.
+- 실제 Gemini 검증 1회에서 `cardTemplate` 단순화 스키마가 정상 승인됐고 집계는 `총 1 / 성공 1 / 실패 0 / 429 0`이었다. 전체 실험 누적 호출은 6회다.

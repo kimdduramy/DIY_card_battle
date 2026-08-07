@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { generateCardCandidateWithGemini, generateDeckCandidatesWithGemini, GEMINI_CARD_FALLBACK_MODEL, GEMINI_CARD_MODEL } from "../lib/game/gemini-card-generator.mjs";
+import { getGeminiUsage } from "../lib/game/gemini-usage.mjs";
 
 test("Gemini 카드 생성은 키를 브라우저 입력이 아닌 서버 인자로만 사용한다", async () => {
   await assert.rejects(
@@ -11,6 +12,7 @@ test("Gemini 카드 생성은 키를 브라우저 입력이 아닌 서버 인자
 });
 
 test("Gemini 구조화 결과에 서버 확정 슬롯과 실행 스키마 값을 보충한다", async () => {
+  const usageBefore = getGeminiUsage();
   let request;
   const candidate = await generateCardCandidateWithGemini({
     slot: "public-character-3",
@@ -45,6 +47,9 @@ test("Gemini 구조화 결과에 서버 확정 슬롯과 실행 스키마 값을
   assert.equal(candidate.grade, 3);
   assert.equal(candidate.runtimeAbilities[0].schemaVersion, 1);
   assert.equal(candidate.runtimeAbilities[0].cardType, "character");
+  const usageAfter = getGeminiUsage();
+  assert.equal(usageAfter.total, usageBefore.total + 1);
+  assert.equal(usageAfter.succeeded, usageBefore.succeeded + 1);
 });
 
 test("기본 모델이 제공되지 않을 때만 3.1 Flash-Lite로 한 번 폴백한다", async () => {

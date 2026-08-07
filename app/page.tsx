@@ -7,7 +7,7 @@ import {
   DEFAULT_TEST_DECK_ID,
 } from "../lib/game/default-deck.mjs";
 import GameplayScreen from "./gameplay";
-import { finalizeDeckDrafts, generateCardFromDraft, getCardAiMode } from "./card-client";
+import { finalizeDeckDrafts, generateCardFromDraft, getCardAiStatus, type GeminiUsage } from "./card-client";
 import {
   createOnlineRoom,
   getOnlineRoom,
@@ -286,6 +286,11 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
   const [generationError, setGenerationError] = useState<string[]>([]);
   const [generationRetrySeconds, setGenerationRetrySeconds] = useState(0);
   const [cardAiMode, setCardAiMode] = useState<"development" | "live">("development");
+  const [geminiUsage, setGeminiUsage] = useState<GeminiUsage>({ total: 0, succeeded: 0, failed: 0, rateLimited: 0, startedAt: 0 });
+  const refreshCardAiStatus = () => getCardAiStatus().then((status) => {
+    setCardAiMode(status.aiMode);
+    setGeminiUsage(status.geminiUsage);
+  }).catch(() => {});
   const activeDeck =
     decks.find((deck) => deck.id === activeDeckId) ?? decks[0];
   const sixStarType = activeDeck.sixStarType;
@@ -351,8 +356,11 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     let cancelled = false;
-    getCardAiMode().then((mode) => {
-      if (!cancelled) setCardAiMode(mode);
+    getCardAiStatus().then((status) => {
+      if (!cancelled) {
+        setCardAiMode(status.aiMode);
+        setGeminiUsage(status.geminiUsage);
+      }
     }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
@@ -453,6 +461,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
       setGenerationError([error instanceof Error ? error.message : "카드 생성 중 오류가 발생했습니다."]);
     } finally {
       setGenerationBusy(false);
+      void refreshCardAiStatus();
     }
   };
 
@@ -515,6 +524,7 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
       setGenerationError([error instanceof Error ? error.message : "최종 덱 검증 중 오류가 발생했습니다."]);
     } finally {
       setGenerationBusy(false);
+      void refreshCardAiStatus();
     }
   };
 
@@ -543,7 +553,9 @@ function CreateScreen({ onBack }: { onBack: () => void }) {
             <strong>{completedCount} <small>/ 7</small></strong>
           </div>
           <p className="card-ai-mode" role="status">
-            {cardAiMode === "live" ? "실제 AI 모드 · 최종 검증 시 Gemini 1회" : "개발 모드 · Gemini 호출 0회"}
+            {cardAiMode === "live"
+              ? `실제 AI 모드 · 서버 시작 후 요청 ${geminiUsage.total}회 (성공 ${geminiUsage.succeeded} · 실패 ${geminiUsage.failed} · 429 ${geminiUsage.rateLimited})`
+              : "개발 모드 · Gemini 호출 0회"}
           </p>
         </div>
 

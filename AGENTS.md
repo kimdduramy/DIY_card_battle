@@ -40,6 +40,7 @@ DIY_card_game/
 │
 ├─ lib/
 │  ├─ game/
+│  │  ├─ gemini-usage.mjs       # 서버 실행 중 Gemini 실제 HTTP 요청 횟수 집계
 │  │  ├─ core.mjs               # 전투·파워 스코어·카드 후보 계산 순수 함수
 │  │  ├─ ability-review.mjs     # 미확정 능력 검토·계수 승인 저장소 로직
 │  │  ├─ ability-runtime.mjs    # 자유 문장 능력 실행 스키마·검증·결정론적 실행

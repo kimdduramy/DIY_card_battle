@@ -6,6 +6,7 @@ import {
 } from "../../../lib/game/card-creation-store.mjs";
 import { generateCardCandidateWithGemini, generateDeckCandidatesWithGemini } from "../../../lib/game/gemini-card-generator.mjs";
 import { generateDevelopmentCardCandidate } from "../../../lib/game/development-card-generator.mjs";
+import { getGeminiUsage } from "../../../lib/game/gemini-usage.mjs";
 
 const cardAiMode = process.env.CARD_AI_MODE === "live" ? "live" : "development";
 
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
 }
 
 export function GET() {
-  return Response.json({ reviews: getCardCreationReviews(), aiMode: cardAiMode });
+  return Response.json({ reviews: getCardCreationReviews(), aiMode: cardAiMode, geminiUsage: getGeminiUsage() });
 }
 
 export async function PATCH(request: Request) {

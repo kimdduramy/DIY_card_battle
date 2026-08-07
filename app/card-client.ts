@@ -70,3 +70,15 @@ export async function getCardAiMode() {
   const result = await response.json() as { aiMode?: "development" | "live" };
   return result.aiMode ?? "development";
 }
+
+export type GeminiUsage = { total: number; succeeded: number; failed: number; rateLimited: number; startedAt: number };
+
+export async function getCardAiStatus() {
+  const response = await fetch("/api/cards");
+  if (!response.ok) throw new Error("카드 AI 상태를 확인하지 못했습니다.");
+  const result = await response.json() as { aiMode?: "development" | "live"; geminiUsage?: GeminiUsage };
+  return {
+    aiMode: result.aiMode ?? "development",
+    geminiUsage: result.geminiUsage ?? { total: 0, succeeded: 0, failed: 0, rateLimited: 0, startedAt: Date.now() },
+  };
+}
