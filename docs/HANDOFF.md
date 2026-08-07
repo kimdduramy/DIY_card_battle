@@ -218,3 +218,7 @@ npm run build
 - 전송 시 실제 설명을 독립된 `설명:` 항목으로 조합하며, 그 내용만 실제 게임 카드의 `description`으로 사용한다.
 - `설명:`이 없거나 비어 있으면 `설명 없음`으로 표시하며, 능력·스탯·제작 지시는 카드 설명에 노출하지 않는다.
 - 전체 제작 원문은 코드 재검증용 `creationText`로 별도 보존한다.
+
+## 2026-08-07 자기 피해와 카드 원본 스키마
+- `damage-character`는 `champion`, `challenger` 외에 `self` 대상을 허용하며, 실행 시 능력 원천 캐릭터의 현재 필드 역할로 해석한다.
+- Gemini `actionSchema`에 진화·강제 삽입용 `cardTemplate` 구조를 명시했다.

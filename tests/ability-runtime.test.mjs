@@ -176,6 +176,28 @@ test("조커 실행 데이터가 생명력 회복과 캐릭터 피해를 결정�
   assert.deepEqual(result.discardPile.map((card) => card.instanceId), ["champion"]);
 });
 
+test("캐릭터 피해의 self 대상은 능력을 가진 필드 캐릭터로 해석한다", () => {
+  const selfDamage = makeProgram({
+    id: "self-damage",
+    action: { kind: "damage-character", target: "self", amount: 2 },
+    magnitude: 2,
+    scope: "self",
+    runtimeSourceInstanceId: "source-character",
+  });
+  const state = {
+    players: [{ id: "p1", name: "플레이어 1", life: 40 }],
+    champion: { card: { instanceId: "source-character", name: "고행 기사" }, ownerId: "p1", currentHealth: 5, maxHealth: 5 },
+    challenger: null,
+    publicDeck: [],
+    privateDecks: { p1: [] },
+    discardPile: [],
+    logs: [],
+  };
+  const result = executeAbilityPrograms({ state, programs: [selfDamage], trigger: selfDamage.trigger, ownerId: "p1" });
+  assert.equal(result.champion.currentHealth, 3);
+  assert.equal(result.events.at(-1).role, "champion");
+});
+
 test("고정 진화는 만난 카드 조건을 확인하고 덱 소모 없이 새 진화체를 만든다", () => {
   const evolution = makeProgram({
     id: "embedded-evolution", cardType: "character", sourceText: "훈련병을 만나면 기사로 진화",
