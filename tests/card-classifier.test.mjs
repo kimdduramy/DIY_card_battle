@@ -4,7 +4,7 @@ import test from "node:test";
 import { ABILITY_TIERS } from "../lib/game/ability-tiers.mjs";
 import { createAbilityReviewRegistry } from "../lib/game/ability-review.mjs";
 import { validateAbilityProgram } from "../lib/game/ability-runtime.mjs";
-import { finalizeWithNumbers, resolveClassifiedCard } from "../lib/game/card-batch.mjs";
+import { assignGrades, finalizeWithNumbers, findGradeSetIssue, resolveClassifiedCard } from "../lib/game/card-batch.mjs";
 import { classifyCards, MAX_CARDS_PER_REQUEST, normalizeCardInput } from "../lib/game/card-classifier.mjs";
 import { finalizeGeneratedCard } from "../lib/game/card-creation.mjs";
 import { bindCardReference } from "../lib/game/card-library.mjs";
@@ -14,7 +14,7 @@ const cards = [
   normalizeCardInput({ type: "joker", name: "저격", abilityDescription: "챔피언에게 강한 피해" }),
 ];
 const draw = { sourceText: "카드 1장", kind: "draw-cards", strength: "weak", trigger: "on-play", target: "owner" };
-const output = { cards: [
+const output = { gradeOrder: [], cards: [
   { index: 1, statFocus: "balanced", abilities: [{ sourceText: "강한 피해", kind: "damage-character", strength: "strong", trigger: "reaction", target: "champion" }] },
   { index: 0, statFocus: "balanced", abilities: [draw] },
 ] };
@@ -171,4 +171,33 @@ test("진화 카드는 대상을 고른 뒤 스탯을 계산해 확정한다", (
   const result = finalizeWithNumbers({ candidate: bound, draftText: "진화", finalize });
   assert.equal(result.accepted, true, result.error?.reasons.join(" "));
   assert.equal(result.card.attack + result.card.health, 9);
+});
+
+const deckInput = ["character", "character", "character", "effect", "effect"].map((type, index) =>
+  normalizeCardInput({ type, name: `카드${index}`, abilityDescription: "능력" }));
+const plain = { statFocus: "balanced", abilities: [draw] };
+
+test("성급 미정 카드는 AI 순서대로 덱 자리에 배정하고 5·6성은 서로 다른 종류가 된다", () => {
+  const run = (gradeOrder) => assignGrades({ cards: deckInput, classifications: Array(5).fill(plain), gradeOrder }).cards.map(({ grade }) => grade);
+  assert.deepEqual(run([2, 4, 0, 1, 3]), [4, 3, 6, 3, 5]);
+  assert.deepEqual(run([4, 2, 0, 1, 3]), [4, 3, 5, 3, 6]);
+  assert.deepEqual(run([99, 2, 2, "x"]).toSorted(), [3, 3, 4, 5, 6]);
+});
+
+test("AI 순서가 어긋나도 강한 능력은 감당할 수 있는 성급으로 옮긴다", () => {
+  const destroy = { statFocus: "balanced", abilities: [{ sourceText: "파괴", kind: "destroy-character", strength: "strong", trigger: "before-battle", target: "opponent" }] };
+  const { cards: graded } = assignGrades({ cards: deckInput, classifications: [plain, plain, destroy, plain, plain], gradeOrder: [0, 1, 2, 3, 4] });
+  assert.ok(graded[2].grade >= 5);
+});
+
+test("같은 묶음의 카드를 만나는 진화는 정해진 성급을 조건으로 쓴다", () => {
+  const evolve = { statFocus: "balanced", abilities: [{ sourceText: "진화", kind: "designated-evolution", strength: "medium", trigger: "before-battle", target: "self", encounterCardName: "카드1" }] };
+  const result = assignGrades({ cards: deckInput, classifications: [evolve, plain, plain, plain, plain], gradeOrder: [0, 2, 1, 3, 4] });
+  assert.equal(result.classifications[0].abilities[0].encounterGrade, result.cards[1].grade);
+});
+
+test("묶음 장수가 모자라면 필요한 장수를 알리고, 성급이 정해진 카드와 조커는 따로 만들 수 있다", () => {
+  assert.equal(findGradeSetIssue(deckInput), null);
+  assert.match(findGradeSetIssue(deckInput.slice(1)), /캐릭터 2장, 효과 2장/);
+  assert.equal(findGradeSetIssue(cards), null);
 });

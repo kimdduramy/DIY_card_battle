@@ -4,7 +4,7 @@ import {
   getCardCreationReviews,
   rejectCardCreationReview,
 } from "../../../lib/game/card-creation-store.mjs";
-import { finalizeWithNumbers, REFERENCE_ACTIONS, resolveClassifiedCard } from "../../../lib/game/card-batch.mjs";
+import { assignGrades, finalizeWithNumbers, findGradeSetIssue, REFERENCE_ACTIONS, resolveClassifiedCard } from "../../../lib/game/card-batch.mjs";
 import { classifyCards, MAX_CARDS_PER_REQUEST, normalizeCardInput } from "../../../lib/game/card-classifier.mjs";
 import { classifyCardForDevelopment, generateDevelopmentCardCandidate } from "../../../lib/game/development-card-generator.mjs";
 import { getGeminiUsage } from "../../../lib/game/gemini-usage.mjs";
@@ -27,12 +27,15 @@ async function createCards(inputs: Array<Record<string, unknown>>) {
   } catch (error) {
     return badRequest(error instanceof Error ? error.message : "카드 입력이 올바르지 않습니다.");
   }
-  const { model, classifications } = cardAiMode === "live"
+  const gradeIssue = findGradeSetIssue(cards);
+  if (gradeIssue) return badRequest(gradeIssue);
+  const { model, classifications, gradeOrder } = cardAiMode === "live"
     ? await classifyCards(cards)
-    : { model: null, classifications: cards.map(classifyCardForDevelopment) };
-  const results = cards.map((card, index) => {
+    : { model: null, classifications: cards.map(classifyCardForDevelopment), gradeOrder: [] };
+  const graded = assignGrades({ cards, classifications, gradeOrder });
+  const results = graded.cards.map((card, index) => {
     const id = String(inputs[index].id ?? `card-${index + 1}`).slice(0, 80);
-    return { id, ...resolveClassifiedCard({ card, classification: classifications[index], idPrefix: id, finalize: finalizeCardCreation }) };
+    return { id, grade: card.grade, ...resolveClassifiedCard({ card, classification: graded.classifications[index], idPrefix: id, finalize: finalizeCardCreation }) };
   });
   return Response.json({ results, model, aiMode: cardAiMode });
 }

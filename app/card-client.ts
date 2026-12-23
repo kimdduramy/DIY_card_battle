@@ -60,14 +60,15 @@ export async function generateCardFromDraft(input: {
 export type CardBatchInput = {
   id: string;
   type: "character" | "effect" | "joker";
-  grade: number | null;
+  /** 비워 두면 서버가 AI 비교 순서로 성급을 배정합니다. */
+  grade?: number | null;
   name: string;
   description: string;
   abilityDescription: string;
 };
 
 export type CardBatchResponse = {
-  results?: Array<CardCreationResponse & { id: string }>;
+  results?: Array<CardCreationResponse & { id: string; grade: number | null }>;
   model?: string | null;
   error?: CardCreationResponse["error"];
 };
