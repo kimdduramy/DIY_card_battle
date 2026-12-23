@@ -42,7 +42,12 @@ DIY_card_game/
 │
 ├─ lib/
 │  ├─ game/
-│  │  ├─ gemini-usage.mjs       # 서버 실행 중 Gemini 실제 HTTP 요청 횟수 집계
+│  │  ├─ card-classifier.mjs    # 카드 전부를 AI 호출 1회로 약·중·강 분류, 한도 대기·모델 전환
+│  │  ├─ card-batch.mjs         # AI 분류를 실행 데이터로 변환하고 스탯·고정턴 계산
+│  │  ├─ ability-tiers.mjs      # 약·중·강별 실제 수치와 예산 점수 표
+│  │  ├─ balance-limits.mjs     # 한 턴 최대 피해·버프 중첩 등 밸런스 상한
+│  │  ├─ development-card-generator.mjs # AI 호출 없는 개발 모드 고정 분류
+│  │  ├─ gemini-usage.mjs       # 서버 실행 중 카드 AI 실제 HTTP 요청 횟수 집계
 │  │  ├─ card-library.mjs       # 슬롯 비종속 보관함·참조 스냅샷·덱 배치 검증
 │  │  ├─ core.mjs               # 전투·파워 스코어·카드 후보 계산 순수 함수
 │  │  ├─ ability-review.mjs     # 미확정 능력 검토·계수 승인 저장소 로직
@@ -69,6 +74,8 @@ DIY_card_game/
 │  ├─ ability-review.test.mjs   # 미확정 능력 반려·승인 검증
 │  ├─ ability-runtime.test.mjs  # 능력 실행 스키마·정렬·진화 실행 검증
 │  ├─ card-intent.test.mjs      # 제작 원문과 AI 행동 분류의 명시적 불일치 검증
+│  ├─ card-classifier.test.mjs  # 일괄 분류·한도 재시도·모델 전환·등급표 검증
+│  ├─ balance-limits.test.mjs   # 한 턴 상한·버프 중첩·수치 조작 차단 검증
 │  ├─ card-creation.test.mjs    # 구조화 카드 생성 결과·반려 대기열 검증
 │  ├─ game-engine.test.mjs      # 덱·드로우·필드 진행 규칙 자동 검증
 │  ├─ default-deck.test.mjs      # 기본 테스트 덱 구성·복제·표시 체력 검증

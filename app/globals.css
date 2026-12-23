@@ -2700,6 +2700,10 @@ textarea:focus-visible {
   font-weight: 800;
 }
 
+.generate-button:enabled { background: var(--ink); color: var(--white); cursor: pointer; }
+.creation-queue-item { display: grid; gap: 8px; padding: 12px; }
+.creation-queue-item p { margin: 0; }
+
 .slot-sidebar {
   padding: clamp(20px, 3vw, 36px);
   border: 4px solid var(--ink);

@@ -4,48 +4,73 @@ import {
   getCardCreationReviews,
   rejectCardCreationReview,
 } from "../../../lib/game/card-creation-store.mjs";
-import { generateCardCandidateWithGemini } from "../../../lib/game/gemini-card-generator.mjs";
-import { generateDevelopmentCardCandidate } from "../../../lib/game/development-card-generator.mjs";
+import { finalizeWithNumbers, REFERENCE_ACTIONS, resolveClassifiedCard } from "../../../lib/game/card-batch.mjs";
+import { classifyCards, MAX_CARDS_PER_REQUEST, normalizeCardInput } from "../../../lib/game/card-classifier.mjs";
+import { classifyCardForDevelopment, generateDevelopmentCardCandidate } from "../../../lib/game/development-card-generator.mjs";
 import { getGeminiUsage } from "../../../lib/game/gemini-usage.mjs";
 
 const cardAiMode = process.env.CARD_AI_MODE === "live" ? "live" : "development";
 
-export async function POST(request: Request) {
+type RuntimeProgram = { action?: { kind?: string; cardTemplate?: unknown } };
+
+function badRequest(reason: string) {
+  return Response.json({ accepted: false, error: { code: "INVALID_CARD_REQUEST", reasons: [reason] } }, { status: 400 });
+}
+
+async function createCards(inputs: Array<Record<string, unknown>>) {
+  if (inputs.length < 1 || inputs.length > MAX_CARDS_PER_REQUEST) {
+    return badRequest(`카드는 한 번에 1~${MAX_CARDS_PER_REQUEST}장까지 만들 수 있습니다.`);
+  }
+  let cards;
   try {
-    const body = await request.json();
-    let candidate = body.candidate ?? (cardAiMode === "live"
-      ? await generateCardCandidateWithGemini(body)
-      : generateDevelopmentCardCandidate(body));
-    if (!body.candidate) {
-      candidate = { ...candidate, runtimeAbilities: (candidate.runtimeAbilities ?? []).map((program) => {
-        if (!["designated-evolution", "insert-card"].includes(program?.action?.kind)) return program;
-        const { cardTemplate: _ignoredTemplate, referenceCardId: _ignoredReference, ...action } = program.action;
-        return { ...program, action };
-      }) };
-    }
-    const pendingReferences = (candidate.runtimeAbilities ?? []).filter((program) => ["designated-evolution", "insert-card"].includes(program?.action?.kind) && !program.action.referenceCardId);
-    if (pendingReferences.length > 0) {
-      return Response.json({ accepted: false, requiresReference: true, candidate, aiMode: body.candidate ? "provided" : cardAiMode, references: pendingReferences.map((program) => ({ programId: program.id, kind: program.action.kind, sourceText: program.sourceText })) }, { status: 202 });
+    cards = inputs.map(normalizeCardInput);
+  } catch (error) {
+    return badRequest(error instanceof Error ? error.message : "카드 입력이 올바르지 않습니다.");
+  }
+  const { model, classifications } = cardAiMode === "live"
+    ? await classifyCards(cards)
+    : { model: null, classifications: cards.map(classifyCardForDevelopment) };
+  const results = cards.map((card, index) => {
+    const id = String(inputs[index].id ?? `card-${index + 1}`).slice(0, 80);
+    return { id, ...resolveClassifiedCard({ card, classification: classifications[index], idPrefix: id, finalize: finalizeCardCreation }) };
+  });
+  return Response.json({ results, model, aiMode: cardAiMode });
+}
+
+export async function POST(request: Request) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return badRequest("요청 형식이 올바르지 않습니다.");
+  }
+  try {
+    if (Array.isArray(body?.cards)) return await createCards(body.cards);
+    if (!body?.candidate && cardAiMode === "live") return badRequest("카드 목록(cards)이 필요합니다.");
+
+    // 진화·삽입 대상을 고른 뒤의 확정, 또는 개발 모드의 슬롯 미리보기.
+    const candidate = body.candidate ?? generateDevelopmentCardCandidate(body);
+    const aiMode = body.candidate ? "provided" : cardAiMode;
+    if ((candidate.runtimeAbilities ?? []).some((program: RuntimeProgram) => REFERENCE_ACTIONS.includes(program?.action?.kind ?? "") && !program.action?.cardTemplate)) {
+      return badRequest("진화·강제 삽입 능력의 대상 카드를 먼저 선택해야 합니다.");
     }
     const draftText = body.draftText ?? `이름: ${body.name}\n능력: ${body.abilityDescription}\n설명: ${body.description || "설명 없음"}`;
-    const result = finalizeCardCreation({ ...body, draftText, candidate });
-    return Response.json({ ...result, aiMode: body.candidate ? "provided" : cardAiMode }, { status: result.accepted ? 200 : 422 });
+    const result = body.candidate?.statFocus
+      ? finalizeWithNumbers({ candidate, draftText, finalize: finalizeCardCreation })
+      : finalizeCardCreation({ ...body, draftText, candidate });
+    return Response.json({ ...result, aiMode }, { status: result.accepted ? 200 : 422 });
   } catch (error) {
+    const details = (error && typeof error === "object" ? error : {}) as { status?: number; code?: string; retryAfterSeconds?: number };
     const message = error instanceof Error ? error.message : "카드 생성 요청을 처리하지 못했습니다.";
-    const isObjectError = error && typeof error === "object";
-    const isRateLimited = isObjectError && "status" in error && error.status === 429;
-    const code = isRateLimited
-      ? "GEMINI_RATE_LIMITED"
-      : isObjectError && "code" in error && error.code === "GEMINI_KEY_MISSING"
-        ? "GEMINI_KEY_MISSING"
-        : "AI_GENERATION_FAILED";
-    const retryAfterSeconds = isRateLimited && "retryAfterSeconds" in error && Number.isFinite(error.retryAfterSeconds)
-      ? error.retryAfterSeconds
-      : undefined;
-    const status = isRateLimited ? 429 : code === "GEMINI_KEY_MISSING" ? 503 : 502;
+    const isRateLimited = details.status === 429;
+    const code = isRateLimited ? "AI_RATE_LIMITED" : details.code === "AI_KEY_MISSING" ? "AI_KEY_MISSING" : "AI_GENERATION_FAILED";
+    const retryAfterSeconds = isRateLimited ? details.retryAfterSeconds : undefined;
     return Response.json(
       { accepted: false, error: { code, reasons: [message], ...(retryAfterSeconds ? { retryAfterSeconds } : {}) } },
-      { status, headers: retryAfterSeconds ? { "Retry-After": String(retryAfterSeconds) } : undefined },
+      {
+        status: isRateLimited ? 429 : code === "AI_KEY_MISSING" ? 503 : 502,
+        headers: retryAfterSeconds ? { "Retry-After": String(retryAfterSeconds) } : undefined,
+      },
     );
   }
 }

@@ -57,6 +57,29 @@ export async function generateCardFromDraft(input: {
   return result;
 }
 
+export type CardBatchInput = {
+  id: string;
+  type: "character" | "effect" | "joker";
+  grade: number | null;
+  name: string;
+  description: string;
+  abilityDescription: string;
+};
+
+export type CardBatchResponse = {
+  results?: Array<CardCreationResponse & { id: string }>;
+  model?: string | null;
+  error?: CardCreationResponse["error"];
+};
+
+/** 목록에 담은 카드 전부를 AI 호출 한 번으로 분류합니다. */
+export async function generateCardBatch(cards: CardBatchInput[]) {
+  const response = await fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cards }) });
+  const result = await response.json() as CardBatchResponse;
+  if (!result.results) throw new Error(result.error?.reasons?.join(" ") ?? "AI 카드 생성 요청을 처리하지 못했습니다.");
+  return { results: result.results, model: result.model ?? null };
+}
+
 /** @deprecated 슬롯 기반 기존 화면이 제거되면 함께 삭제합니다. */
 export async function finalizeDeckDrafts(deckDrafts: Array<{ slot: string; draftText: string; requestedType?: "character" | "effect" }>) {
   const response = await fetch("/api/cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deckDrafts }) });
