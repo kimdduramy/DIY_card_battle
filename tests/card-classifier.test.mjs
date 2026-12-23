@@ -19,7 +19,6 @@ const output = { gradeOrder: [], cards: [
   { index: 0, statFocus: "balanced", abilities: [draw] },
 ] };
 const gemini = (value) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "생각", thought: true }, { text: JSON.stringify(value) }] } }] }), { status: 200 });
-const groq = (value) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
 const limited = (retryDelay, quotaId = "GenerateRequestsPerMinutePerProject") => new Response(JSON.stringify({ error: { message: "quota", details: [
   { "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations: [{ quotaId }] },
   ...(retryDelay ? [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay }] : []),
@@ -29,7 +28,7 @@ function harness(responses, options = {}) {
   const calls = [];
   const waits = [];
   return { calls, waits, run: () => classifyCards(cards, {
-    geminiApiKey: "gemini-secret", groqApiKey: "groq-secret",
+    geminiApiKey: "gemini-secret",
     sleep: async (ms) => { waits.push(ms); },
     fetchImpl: async (url, request) => {
       calls.push({ url, request });
@@ -81,36 +80,33 @@ test("분당 한도에 걸리면 안내된 시간만큼 기다렸다 같은 모�
   assert.equal(result.model, "Gemini Helium");
 });
 
-test("한도가 풀리지 않으면 3.8 Flash, 그다음 Groq GPT-OSS 120B로 넘어간다", async () => {
-  const h = harness([limited(), limited(), limited("2s"), limited("2s"), groq(output)]);
+test("한도가 풀리지 않으면 Gemini 3.8 Flash로 넘어간다", async () => {
+  const h = harness([limited(), limited(), limited("2s"), gemini(output)]);
   const result = await h.run();
   assert.deepEqual(h.waits, [5000, 2000]);
   assert.match(h.calls[2].url, /gemini-3\.8-flash/);
-  assert.equal(h.calls[4].url, "https://api.groq.com/openai/v1/chat/completions");
-  assert.equal(h.calls[4].request.headers.Authorization, "Bearer groq-secret");
-  assert.equal(JSON.parse(h.calls[4].request.body).model, "openai/gpt-oss-120b");
-  assert.equal(result.model, "GPT-OSS 120B (Groq)");
+  assert.equal(result.model, "Gemini 3.8 Flash");
 });
 
 test("일일 한도와 긴 대기는 기다리지 않고 바로 다음 모델로 넘어간다", async () => {
-  const h = harness([limited("5s", "GenerateRequestsPerDayPerProject"), limited("55s"), groq(output)]);
-  assert.equal((await h.run()).model, "GPT-OSS 120B (Groq)");
-  assert.deepEqual(h.waits, []);
-  assert.equal(h.calls.length, 3);
+  for (const response of [limited("5s", "GenerateRequestsPerDayPerProject"), limited("55s")]) {
+    const h = harness([response, gemini(output)]);
+    assert.equal((await h.run()).model, "Gemini 3.8 Flash");
+    assert.deepEqual(h.waits, []);
+  }
 });
 
 test("모델 오류·연결 실패·깨진 결과도 다음 모델로 넘긴다", async () => {
-  const h = harness([new Response("{}", { status: 404 }), new Error("timeout"), groq(output)]);
-  assert.equal((await h.run()).model, "GPT-OSS 120B (Groq)");
-  const broken = harness([gemini({ wrong: true }), gemini(output)]);
-  assert.equal((await broken.run()).model, "Gemini 3.8 Flash");
+  for (const response of [new Response("{}", { status: 404 }), new Error("timeout"), gemini({ wrong: true })]) {
+    assert.equal((await harness([response, gemini(output)]).run()).model, "Gemini 3.8 Flash");
+  }
 });
 
-test("모두 한도면 429와 재시도 시간을 알리고, 키 없는 공급자는 건너뛴다", async () => {
-  const h = harness([limited("30s"), limited("40s")], { groqApiKey: "" });
+test("모두 한도면 429와 재시도 시간을 알리고, 키가 없으면 호출하지 않는다", async () => {
+  const h = harness([limited("30s"), limited("40s")]);
   await assert.rejects(h.run(), (error) => error.status === 429 && error.retryAfterSeconds === 30);
   assert.equal(h.calls.length, 2);
-  await assert.rejects(harness([], { geminiApiKey: "", groqApiKey: "" }).run(), (error) => error.code === "AI_KEY_MISSING");
+  await assert.rejects(harness([], { geminiApiKey: "" }).run(), (error) => error.code === "AI_KEY_MISSING");
   await assert.rejects(classifyCards(Array(MAX_CARDS_PER_REQUEST + 1).fill(cards[0])), RangeError);
 });
 
